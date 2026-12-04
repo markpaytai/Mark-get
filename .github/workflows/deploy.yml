@@ -1,4 +1,4 @@
-name: Deploy Mark-Gets POS
+name: Deploy Mark-Get POS
 # Push to main -> https://<project-id>.web.app goes live (hosting + staff logins; Firestore rules when the service account may deploy them).
 on:
   push:

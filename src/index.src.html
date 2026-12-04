@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mark-Gets POS</title>
+<title>Mark-Get POS</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -11,7 +11,7 @@
 /* VOICE: a bright, friendly shop counter — quick, sure, no fuss
    IDEA: the paper order docket a personal shopper keeps per customer, stamped in green
    PICTURE: the order list and the docket editor themselves
-   COLOUR/TYPE: Mark-Gets white ground, brand green #2E7D1F + lime #8DC63F, dark green ink; Kanit throughout
+   COLOUR/TYPE: Mark-Get white ground, brand green #2E7D1F + lime #8DC63F, dark green ink; Kanit throughout
    LAYOUT: top bar with tabs, list left/full, docket opens as a full panel */
 :root{color-scheme:light;--bg:#F3F7F0;--card:#FFFFFF;--card2:#EEF5E9;--line:#D8E4D0;--ink:#14240F;--mute:#5B6956;--red:#2E7D1F;--red2:#2E7D1F;--lime:#8DC63F;--ok:#1E8A4A;--warn:#A86A12}
 *{box-sizing:border-box;min-width:0}
@@ -123,7 +123,7 @@ function grShops(o){const m=new Map();(o.items||[]).forEach((it,i)=>{if(!(String
 const allReceived=o=>{const sh=grShops(o);return sh.length>0&&sh.every(x=>o.gr&&o.gr[x.key])};
 function deriveStatus(o){if(o.status==="cancel")return "cancel";if(o.closed)return "done";if(o.shipped)return "shipped";if(o.bill2Paid&&o.packed)return "paid2";
  if(o.packed)return "packed";if(allReceived(o)&&o.qcDone)return "inspected";if(allReceived(o))return "received";if(o.bill1Paid)return "paid1";return "open"}
-const DEF={shopName:"Mark-Gets",billPrefix:"MGB",custPrefix:"MGC",svcRate:100,promoRate:50,volDiv:6000,maxKg:15,payNote:"",thanks:"Thank you!",
+const DEF={shopName:"Mark-Get",billPrefix:"MGB",custPrefix:"MGC",svcRate:100,promoRate:50,volDiv:6000,maxKg:15,payNote:"",thanks:"Thank you!",
  couriers:[{name:"Teleport",url:"",dFrom:1,dTo:3}],
  shipMsg:"Hi {name}! 📦\n\nGood news: your order {order} has been packed and booked for shipping to {country} with {courier}.\n\nTracking number: {tracking}\nTrack your parcel: {link}\n\nEstimated delivery: {days}.\nThank you for shopping with {shop}!",
  countries:[{code:"SG",th:"Singapore",en:"Singapore",cost1:200,costX:50,mk1:100,mkX:50},{code:"HK",th:"Hong Kong",en:"Hong Kong",cost1:250,costX:50,mk1:100,mkX:50}]};
@@ -139,7 +139,7 @@ function shipMessage(o){const c=courierOf(o),link=trackLink(o),cu=(C[o.country]|
  const v={days,name:String(o.customerName||"").split(" ")[0]||"there",order:o.no,country:cu.en||cu.name||o.country,courier:c.name,tracking:String(o.ship.tracking||"").trim(),link,shop:SET.shopName};
  return tpl.split("\n").filter(l=>(link||!l.includes("{link}"))&&(days||!l.includes("{days}"))).join("\n").replace(/\{(\w+)\}/g,(m,k)=>k in v?v[k]:m)}
 async function copyPlain(t,msg){try{await navigator.clipboard.writeText(t);toast(msg||"Copied")}catch(e){copyText(t)}}
-function rebuildC(){const rb=t=>typeof t==='string'?t.replace(/Shopping Assistant by Znook|Znook Shopping|Znook/g,'Mark-Gets'):t;SET.shopName=rb(SET.shopName);SET.termsText=rb(SET.termsText);SET.thanks=rb(SET.thanks);SET.shipMsg=rb(SET.shipMsg);if(SET.billPrefix==="ZNB")SET.billPrefix="MGB";if(SET.custPrefix==="ZNC")SET.custPrefix="MGC";C={};for(const c of SET.countries||[]){const k=Object.assign({},c);
+function rebuildC(){const rb=t=>typeof t==='string'?t.replace(/Shopping Assistant by Znook|Znook Shopping|Mark-Gets|Znook/g,'Mark-Get'):t;SET.shopName=rb(SET.shopName);SET.termsText=rb(SET.termsText);SET.thanks=rb(SET.thanks);SET.shipMsg=rb(SET.shipMsg);if(SET.billPrefix==="ZNB")SET.billPrefix="MGB";if(SET.custPrefix==="ZNC")SET.custPrefix="MGC";C={};for(const c of SET.countries||[]){const k=Object.assign({},c);
   C[k.code]={name:k.en||k.code,th:k.en||k.th||k.code,ship:n=>num(k.cost1)+num(k.costX)*(n-1)+num(k.mk1)+num(k.mkX)*(n-1),cost:n=>num(k.cost1)+num(k.costX)*(n-1)}}
  C.OT={name:"Other",th:"Other country (enter shipping)"}}
 rebuildC();
@@ -181,8 +181,8 @@ function calc(o){
 /* ---------- login ---------- */
 function loginView(){
  $("#app").innerHTML=`<div class="login"><form id="lf" autocomplete="off">
-  <img src="${LOGO}" alt="Mark-Gets">
-  <div><h1 style="color:var(--red)">Mark-Gets POS</h1><p class="mute" style="margin:4px 0 0">Tell me what you want, Mark gets it for you</p></div>
+  <img src="${LOGO}" alt="Mark-Get">
+  <div><h1 style="color:var(--red)">Mark-Get POS</h1><p class="mute" style="margin:4px 0 0">Tell me what you want, Mark Gets it for you</p></div>
   <div style="text-align:left"><label for="lu">Staff ID</label><input id="lu" autocapitalize="characters" required></div>
   <div style="text-align:left"><label for="lp">PIN</label><input id="lp" type="password" inputmode="numeric" required></div>
   <div class="err" id="le"></div>
@@ -195,7 +195,7 @@ function loginView(){
 
 /* ---------- shell ---------- */
 function shell(){
- $("#app").innerHTML=`<header class="top"><img src="${LOGO}" alt=""><div class="brand" style="color:var(--red);font-size:20px">Mark-Gets<small>Personal shopping · POS</small></div>
+ $("#app").innerHTML=`<header class="top"><img src="${LOGO}" alt=""><div class="brand" style="color:var(--red);font-size:20px">Mark-Get<small>Personal shopping · POS</small></div>
  <nav aria-label="Menu"><a href="#orders" data-v="orders">Orders</a><a href="#customers" data-v="customers">Customers</a><a href="#suppliers" data-v="suppliers">Shops</a><a href="#summary" data-v="summary">Reports</a><a href="#settings" data-v="settings">Settings</a>
  </nav><div class="who"><span><b>${esc(S.me.name)}</b> · ${esc(S.me.id)} ${isOwner()?"(owner)":""}</span><a href="#" id="out" style="color:var(--mute)">Sign out</a></div></header><main id="main"></main><div id="panel"></div><div id="modal"></div>`;
  $("#out").addEventListener("click",async e=>{e.preventDefault();await rememberLogin(null);signOut()});
@@ -528,10 +528,10 @@ function qrModal(o,which){const k=calc(o),amt=which===1?k.due1:k.due2;
  if(!(amt>0)){toast(which===1?"Bill 1 has no amount yet":"Bill 2 has no amount yet (enter weight or shipping first)");return}
  let img="";try{const q=qrcode(0,"M");q.addData(thaiQR(amt));q.make();img=q.createDataURL(8,4)}catch(e){toast("Couldn’t load the QR maker. Refresh the page");return}
  $("#modal").innerHTML=`<div class="modal" id="mb"><div class="card" role="dialog" aria-modal="true" aria-label="QR Payment" style="width:min(420px,100%);padding:0;overflow:hidden;background:#fff;color:#111;border:0">
- <div style="background:#1F6B1A;color:#fff;display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:6px solid #8DC63F"><img src="${LOGO}" alt="" style="width:52px;height:52px;border-radius:50%;background:#fff;object-fit:cover"><div style="line-height:1.2"><b>Mark-Gets</b><br><span style="font-size:13px;color:#DDF0C8">${esc(o.no)} · ${which===1?"Bill 1: Items":"Bill 2: Shopping fee &amp; Shipping"}</span></div></div>
+ <div style="background:#1F6B1A;color:#fff;display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:6px solid #8DC63F"><img src="${LOGO}" alt="" style="width:52px;height:52px;border-radius:50%;background:#fff;object-fit:cover"><div style="line-height:1.2"><b>Mark-Get</b><br><span style="font-size:13px;color:#DDF0C8">${esc(o.no)} · ${which===1?"Bill 1: Items":"Bill 2: Shopping fee &amp; Shipping"}</span></div></div>
  <div style="padding:18px;text-align:center"><div style="font-size:14px;color:#555">Amount to pay</div><div style="font-size:40px;font-weight:700;color:#2E7D1F;line-height:1.1">${fm(amt)} THB</div>
  <img src="${img}" alt="Thai QR payment code for ${fm(amt)} THB" style="width:min(300px,100%);height:auto;image-rendering:pixelated;margin:12px auto 6px;display:block">
- <div style="font-size:14px;color:#333">Scan with any Thai bank app (PromptPay)</div><div style="font-size:13px;color:#666">Mark-Gets · ${esc(o.customerName)}</div></div>
+ <div style="font-size:14px;color:#333">Scan with any Thai bank app (PromptPay)</div><div style="font-size:13px;color:#666">Mark-Get · ${esc(o.customerName)}</div></div>
  <div class="row" style="justify-content:space-between;padding:12px 18px;background:#EEF5E9"><span style="font-size:13px;color:#555">Screenshot and send to the customer</span><button class="btn" id="mx" style="background:#2E7D1F;color:#fff;border-color:#2E7D1F">Close</button></div></div></div>`;
  $("#mx").onclick=closeModal;$("#mb").onclick=e=>{if(e.target.id==="mb")closeModal()}}
 
@@ -560,8 +560,8 @@ async function billImage(o,which){
  /* header */
  ctx.fillStyle="#1F6B1A";ctx.fillRect(0,0,W,250);ctx.fillStyle="#8DC63F";ctx.fillRect(0,250,W,10);
  const logo=await loadImg(LOGO);if(logo){ctx.save();ctx.beginPath();ctx.arc(P+80,125,80,0,Math.PI*2);ctx.fillStyle="#fff";ctx.fill();ctx.clip();ctx.drawImage(logo,P,45,160,160);ctx.restore()}
- ctx.fillStyle="#fff";ctx.font=F("700 34px");ctx.textAlign="left";ctx.fillText(SET.shopName||"Mark-Gets",P+190,112);
- ctx.fillStyle="#DDF0C8";ctx.font=F("400 22px");ctx.fillText("Tell me what you want, Mark gets it for you",P+190,150);
+ ctx.fillStyle="#fff";ctx.font=F("700 34px");ctx.textAlign="left";ctx.fillText(SET.shopName||"Mark-Get",P+190,112);
+ ctx.fillStyle="#DDF0C8";ctx.font=F("400 22px");ctx.fillText("Tell me what you want, Mark Gets it for you",P+190,150);
  ctx.textAlign="right";ctx.fillStyle="#D4F03A";ctx.font=F("700 52px");ctx.fillText("INVOICE",W-P,105);
  ctx.fillStyle="#fff";ctx.font=F("600 26px");ctx.fillText(o.no||"",W-P,150);ctx.fillStyle="#DDF0C8";ctx.font=F("400 22px");ctx.fillText(which===1?"Bill 1 · Items":"Bill 2 · Shopping fee & Shipping",W-P,186);ctx.fillText("Date: "+(o.date||""),W-P,218);
  /* bill to */
@@ -1013,7 +1013,7 @@ function addCreditModal(c){
   try{await save("credits/"+id,e);S.credits.push(Object.assign({id},e));toast(`Added ${fm(a)} ฿ credit`);custModal(c)}catch(err){b.disabled=false;toast("Save failed")}}}
 
 /* ---------- terms of service: picture + text, customers reply AGREE ---------- */
-const TERMS_DEFAULT="*Mark-Gets*\n*Terms of Service*\n\nPlease read before placing your first order.\n\n*1. Our service*\nWe shop in Thailand on your behalf and ship your items to your country. All prices are in Thai Baht (THB).\n\n*2. Orders & payment*\n• Bill 1 – Items: please pay within *24 hours* of receiving the bill. Unpaid orders may be cancelled.\n• Bill 2 – Shopping fee + Shipping: sent after your items are packed, based on the chargeable weight (actual weight or volumetric weight L×W×H ÷ 6,000 cm, whichever is greater).\n• Max 15 kg per parcel. Size: width + length + height up to 130 cm, longest side up to 100 cm.\n\n*3. No cancellations or cash refunds*\nOnce an order is paid, it cannot be cancelled and we do not give cash refunds. If an item is out of stock or cannot be bought, the amount is kept as *store credit* for your next order.\n\n*4. Prohibited items*\nWe do not buy or ship:\n• Dangerous goods (DG), including batteries and power banks\n• Illegal items\n• Counterfeit or copyright-infringing branded goods\nCosmetics are generally accepted, subject to carrier rules. We may refuse any item that does not meet shipping requirements.\n\n*5. Import duties & taxes*\nAny import duties, taxes or charges in the destination country are the customer's responsibility.\n\n*6. Processing & delivery time*\n• When all your items have arrived at our place by *6:00 PM*, you will receive your tracking number by *4:00 PM the next day*.\n• Delivery usually takes *1–3 days* after shipping and may take longer during holidays or customs checks.\n\n*7. Protection*\nLoss or damage during shipping is covered up to *2,000 THB per parcel*, given as store credit. Please report any problem within 24 hours of delivery with photos or a video.\n\n*8. Store credit*\nStore credit is saved under your customer account and can be used for any future order.\n\nBy replying *AGREE*, you confirm that you have read and accept these terms.\nThank you for shopping with us! 🛍️✈️\n";
+const TERMS_DEFAULT="*Mark-Get*\n*Terms of Service*\n\nPlease read before placing your first order.\n\n*1. Our service*\nWe shop in Thailand on your behalf and ship your items to your country. All prices are in Thai Baht (THB).\n\n*2. Orders & payment*\n• Bill 1 – Items: please pay within *24 hours* of receiving the bill. Unpaid orders may be cancelled.\n• Bill 2 – Shopping fee + Shipping: sent after your items are packed, based on the chargeable weight (actual weight or volumetric weight L×W×H ÷ 6,000 cm, whichever is greater).\n• Max 15 kg per parcel. Size: width + length + height up to 130 cm, longest side up to 100 cm.\n\n*3. No cancellations or cash refunds*\nOnce an order is paid, it cannot be cancelled and we do not give cash refunds. If an item is out of stock or cannot be bought, the amount is kept as *store credit* for your next order.\n\n*4. Prohibited items*\nWe do not buy or ship:\n• Dangerous goods (DG), including batteries and power banks\n• Illegal items\n• Counterfeit or copyright-infringing branded goods\nCosmetics are generally accepted, subject to carrier rules. We may refuse any item that does not meet shipping requirements.\n\n*5. Import duties & taxes*\nAny import duties, taxes or charges in the destination country are the customer's responsibility.\n\n*6. Processing & delivery time*\n• When all your items have arrived at our place by *6:00 PM*, you will receive your tracking number by *4:00 PM the next day*.\n• Delivery usually takes *1–3 days* after shipping and may take longer during holidays or customs checks.\n\n*7. Protection*\nLoss or damage during shipping is covered up to *2,000 THB per parcel*, given as store credit. Please report any problem within 24 hours of delivery with photos or a video.\n\n*8. Store credit*\nStore credit is saved under your customer account and can be used for any future order.\n\nBy replying *AGREE*, you confirm that you have read and accept these terms.\nThank you for shopping with us! 🛍️✈️\n";
 let termsCache={ver:null,src:""};
 async function termsImage(){try{const m=await db.doc("settings/terms").get();if(!m.exists)return "";const t=m.data();if(termsCache.ver===t.ver)return termsCache.src;
   let src="";for(let i=0;i<t.n;i++){const d=await db.doc("termsimg/c"+i).get();if(!d.exists)return "";src+=d.data().d}
@@ -1037,7 +1037,7 @@ async function termsModal(c){
  <div class="row" style="justify-content:flex-end;flex-wrap:wrap">${src?`<button class="btn" id="tdl">Download</button><button class="btn" id="tcp">Copy image</button>`:""}<button class="btn" id="ttx">Copy text</button>
  ${c&&!c.termsAgreedAt?`<button class="btn red" id="tag">Customer replied AGREE</button>`:`<button class="btn red" id="mx">Close</button>`}</div></div></div>`;
  const mb=$("#mb");mb.onclick=e=>{if(e.target.id==="mb")closeModal()};if($("#mx"))$("#mx").onclick=closeModal;
- if($("#tdl"))$("#tdl").onclick=async()=>{try{const dl=await claude.use("downloads");if(!dl)throw 0;const b=await (await fetch(src)).blob();await dl.save({filename:"Mark-Gets-Terms-of-Service.jpg",data:b});toast("Image saved")}catch(e){toast("Couldn’t save. Press and hold or right-click the picture instead")}};
+ if($("#tdl"))$("#tdl").onclick=async()=>{try{const dl=await claude.use("downloads");if(!dl)throw 0;const b=await (await fetch(src)).blob();await dl.save({filename:"Mark-Get-Terms-of-Service.jpg",data:b});toast("Image saved")}catch(e){toast("Couldn’t save. Press and hold or right-click the picture instead")}};
  if($("#tcp"))$("#tcp").onclick=async()=>{try{const b=await (await fetch(src)).blob();const png=await new Promise(r=>{const i=new Image();i.onload=()=>{const cv=document.createElement("canvas");cv.width=i.width;cv.height=i.height;cv.getContext("2d").drawImage(i,0,0);cv.toBlob(r,"image/png")};i.src=src});
   await navigator.clipboard.write([new ClipboardItem({"image/png":png})]);toast("Image copied. Paste it in the chat")}catch(e){toast("This device can’t copy images. Press and hold or right-click the picture instead")}};
  $("#ttx").onclick=async()=>{try{await navigator.clipboard.writeText(text);toast("Terms text copied")}catch(e){copyText(text)}};

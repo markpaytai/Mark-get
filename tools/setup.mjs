@@ -10,7 +10,7 @@ const sa = JSON.parse(readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS, "
 const P = sa.project_id;
 const fb = (a) => JSON.parse(execSync(`npx -y firebase-tools@13 ${a} --project ${P} --json`, { encoding: "utf8" }));
 let apps = fb("apps:list WEB").result || [];
-if (!apps.length) { fb('apps:create WEB "Mark-Gets POS"'); apps = fb("apps:list WEB").result || []; }
+if (!apps.length) { fb('apps:create WEB "Mark-Get POS"'); apps = fb("apps:list WEB").result || []; }
 const cfg = fb(`apps:sdkconfig WEB ${apps[0].appId}`).result.sdkConfig;
 writeFileSync("public/firebase-config.js", "window.FIREBASE_CONFIG=" + JSON.stringify(cfg) + ";\n");
 admin.initializeApp({ credential: admin.credential.cert(sa) });

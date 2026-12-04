@@ -1,6 +1,6 @@
-# Mark-Gets POS
+# Mark-Get POS
 
-Back office for **Mark-Gets** — "Tell me what you want, Mark gets it for you" (personal shopping in Thailand + shipping abroad).
+Back office for **Mark-Get** — "Tell me what you want, Mark gets it for you" (personal shopping in Thailand + shipping abroad).
 Built from the Znook POS system, with its own Firebase project, data and logins.
 
 - `src/index.src.html` is the app (same page as the Claude artifact version).
