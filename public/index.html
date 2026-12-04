@@ -130,6 +130,11 @@ pre.copy{white-space:pre-wrap;background:#FAFCF8;border:1px solid var(--line);bo
 .prow{display:flex;gap:12px;align-items:center;width:100%;text-align:left;font:inherit;color:inherit;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;min-height:48px}
 .prow:hover{border-color:#A9C79A}.prow.done{opacity:.6}.pdt{display:flex;flex-direction:column;min-width:88px}.pdt small,.pbody small{color:var(--mute);font-size:13px}
 .pbody{display:flex;flex-direction:column;flex:1;min-width:0}.prow .st{margin-left:auto}
+.pboard{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:start}
+@media(max-width:1000px){.pboard{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.pboard{grid-template-columns:minmax(0,1fr)}}
+.pcol h2{font-size:17px;margin-bottom:6px}.pcard{display:flex;flex-direction:column;gap:6px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.pmain{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:2px}.pmain:focus-visible{outline:2px solid var(--red);outline-offset:2px;border-radius:6px}.pmain small{color:var(--mute);font-size:13px}
+.pnote{white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.pcard .btn{align-self:flex-start}
 .srow{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}.srow:last-child{border-bottom:0}.srow>span{display:flex;flex-direction:column;min-width:0}.srow small{color:var(--mute);font-size:13px}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
@@ -223,14 +228,14 @@ function loginView(){
 /* ---------- shell ---------- */
 function shell(){
  $("#app").innerHTML=`<header class="top"><img src="${LOGO}" alt=""><div class="brand" style="color:var(--red);font-size:20px">Mark-Get<small>Personal shopping · POS</small></div>
- <nav aria-label="Menu"><a href="#orders" data-v="orders">Orders</a><a href="#calendar" data-v="calendar">Calendar</a><a href="#customers" data-v="customers">Customers</a><a href="#suppliers" data-v="suppliers">Shops</a><a href="#summary" data-v="summary">Reports</a><a href="#settings" data-v="settings">Settings</a>
+ <nav aria-label="Menu"><a href="#orders" data-v="orders">Orders</a><a href="#calendar" data-v="calendar">Calendar</a><a href="#posts" data-v="posts">Posts</a><a href="#customers" data-v="customers">Customers</a><a href="#suppliers" data-v="suppliers">Shops</a><a href="#summary" data-v="summary">Reports</a><a href="#settings" data-v="settings">Settings</a>
  </nav><div class="who"><span><b>${esc(S.me.name)}</b> · ${esc(S.me.id)} ${isOwner()?"(owner)":""}</span><a href="#" id="out" style="color:var(--mute)">Sign out</a></div></header><main id="main"></main><div id="panel"></div><div id="modal"></div>`;
  $("#out").addEventListener("click",async e=>{e.preventDefault();await rememberLogin(null);signOut()});
 }
 let setDirty=false;
 function route(){const h=location.hash.slice(1);
  if(setDirty&&S.view==="settings"){if(h==="settings")return;history.replaceState(null,"","#settings");
-  confirmBox("You have unsaved changes in Settings. Leave without saving?",()=>{setDirty=false;location.hash=h||"orders"});return}S.view=["orders","calendar","customers","suppliers","summary","settings"].includes(h)?h:"orders";render()}
+  confirmBox("You have unsaved changes in Settings. Leave without saving?",()=>{setDirty=false;location.hash=h||"orders"});return}S.view=["orders","calendar","posts","customers","suppliers","summary","settings"].includes(h)?h:"orders";render()}
 
 function render(){
  document.querySelectorAll("nav a[data-v]").forEach(a=>a.classList.toggle("on",a.dataset.v===S.view));
@@ -238,6 +243,7 @@ function render(){
  if(!S.loaded){m.innerHTML=`<div class="empty">${esc(S.note||"Loading data…")}</div>`;return}
  if(S.view==="customers")return renderCustomers(m);
   if(S.view==="calendar")return renderCalendar(m);
+  if(S.view==="posts")return renderPosts(m);
  if(S.view==="summary"){if(!isOwner()){m.innerHTML=`<div class="empty">Reports and profit are for the owner only</div>`;return}return renderSummary(m)}
  if(S.view==="suppliers")return renderSuppliers(m);
  if(S.view==="settings"){if(!isOwner()){m.innerHTML=`<div class="empty">Settings are for the owner only</div>`;return}return renderSettings(m)}
@@ -1161,7 +1167,11 @@ function supStats(sup){let orders=0,spent=0,units=0;const n=norm(sup.name);
 const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const todayL=()=>ymd(new Date());
 const MON=["January","February","March","April","May","June","July","August","September","October","November","December"];
-const PLAN_KINDS=[["shop","🛍️ Shopping"],["pickup","📦 Pick up"],["pack","🧳 Pack & ship"],["other","📌 Other"]];
+const PLAN_KINDS=[["shop","🛍️ Shopping"],["pickup","📦 Pick up"],["pack","🧳 Pack & ship"],["content","📣 Content post"],["other","📌 Other"]];
+const PLATFORMS=["Facebook","Instagram","TikTok","LINE"];
+const POST_ST=[["idea","Idea"],["draft","Drafting"],["ready","Ready to post"],["posted","Posted"]];
+const postSt=p=>p.done?"posted":(POST_ST.find(x=>x[0]===p.status)?p.status:"idea");
+const planWhat=p=>p.kind==="content"?(p.topic||"Content post"):(p.place||p.title||kindLabel(p.kind));
 const kindLabel=k=>(PLAN_KINDS.find(x=>x[0]===k)||PLAN_KINDS[3])[1];
 let calY=new Date().getFullYear(),calM=new Date().getMonth(),calSel=null;
 function shopsToVisit(){const m=new Map();
@@ -1169,18 +1179,18 @@ function shopsToVisit(){const m=new Map();
   grShops(o).forEach(g=>{if(o.gr&&o.gr[g.key])return;const sup=S.suppliers.find(s=>norm(s.name)===g.key)||{};
    if(!m.has(g.key))m.set(g.key,{key:g.key,name:g.name,loc:sup.location||"",orders:[],items:0});
    const x=m.get(g.key);if(!x.orders.includes(o.no))x.orders.push(o.no);x.items+=g.rows.reduce((a,i)=>a+num(((o.items||[])[i]||{}).qty||1),0)})});
- const planned=S.plans.filter(p=>!p.done&&p.date>=todayL()).map(p=>norm(p.place));
+ const planned=S.plans.filter(p=>!p.done&&p.kind!=="content"&&p.date>=todayL()).map(p=>norm(p.place));
  return [...m.values()].map(x=>Object.assign(x,{planned:planned.some(n=>n===x.key||n.startsWith(x.key+" ("))})).sort((a,b)=>a.name.localeCompare(b.name))}
 function renderCalendar(m){
  const first=new Date(calY,calM,1),start=new Date(calY,calM,1-((first.getDay()+6)%7)),td=todayL();
  const byDay={};S.plans.forEach(p=>{(byDay[p.date]=byDay[p.date]||[]).push(p)});Object.values(byDay).forEach(a=>a.sort((x,y)=>String(x.start).localeCompare(String(y.start))));
  let cells="";for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const k=ymd(d),inM=d.getMonth()===calM,ps=byDay[k]||[];
   if(i===35&&!inM)break;
-  cells+=`<button type="button" class="cday${inM?"":" out"}${k===td?" today":""}${k===calSel?" sel":""}" data-day="${k}" aria-label="${d.getDate()} ${MON[d.getMonth()]}${ps.length?", "+ps.length+" plan"+(ps.length>1?"s":""):""}"><span class="cdn">${d.getDate()}</span>${ps.slice(0,3).map(p=>`<span class="cchip${p.done?" done":""}">${esc(p.start||"")} ${esc(p.place||p.title||kindLabel(p.kind))}</span>`).join("")}${ps.length>3?`<span class="cmore">+${ps.length-3} more</span>`:""}</button>`}
- const upcoming=S.plans.filter(p=>p.date>=td&&!p.done).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start)).slice(0,12);
+  cells+=`<button type="button" class="cday${inM?"":" out"}${k===td?" today":""}${k===calSel?" sel":""}" data-day="${k}" aria-label="${d.getDate()} ${MON[d.getMonth()]}${ps.length?", "+ps.length+" plan"+(ps.length>1?"s":""):""}"><span class="cdn">${d.getDate()}</span>${ps.slice(0,3).map(p=>`<span class="cchip${p.done?" done":""}">${p.kind==="content"?"📣 ":esc(p.start||"")+" "}${esc(planWhat(p))}</span>`).join("")}${ps.length>3?`<span class="cmore">+${ps.length-3} more</span>`:""}</button>`}
+ const upcoming=S.plans.filter(p=>p.date&&p.date>=td&&!p.done).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start)).slice(0,12);
  const dayList=calSel?(byDay[calSel]||[]):null;
  const shops=shopsToVisit();
- const planRow=p=>`<button type="button" class="prow${p.done?" done":""}" data-plan="${esc(p.id)}"><span class="pdt"><b>${esc(fmtDay(p.date))}</b><small>${esc(p.start||"")}${p.end?"–"+esc(p.end):""}</small></span><span class="pbody"><b>${esc(kindLabel(p.kind))}${p.place?" · "+esc(p.place):""}</b>${(p.orders||[]).length?`<small>Orders: ${esc(p.orders.join(", "))}</small>`:""}${p.note?`<small>${esc(p.note)}</small>`:""}</span>${p.done?`<span class="st tag-ok">Done</span>`:""}</button>`;
+ const planRow=p=>`<button type="button" class="prow${p.done?" done":""}" data-plan="${esc(p.id)}"><span class="pdt"><b>${esc(fmtDay(p.date))}</b><small>${esc(p.start||"")}${p.end?"–"+esc(p.end):""}</small></span><span class="pbody"><b>${p.kind==="content"?"📣 "+esc(p.topic||"Content post"):esc(kindLabel(p.kind))+(p.place?" · "+esc(p.place):"")}</b>${p.kind==="content"&&(p.platforms||[]).length?`<small>${esc(p.platforms.join(" · "))} · ${esc((POST_ST.find(x=>x[0]===postSt(p))||[])[1])}</small>`:""}${(p.orders||[]).length?`<small>Orders: ${esc(p.orders.join(", "))}</small>`:""}${p.note?`<small>${esc(p.note)}</small>`:""}</span>${p.done?`<span class="st tag-ok">Done</span>`:""}</button>`;
  m.innerHTML=`<div class="row" style="justify-content:space-between"><h1>Calendar</h1><button class="btn red" id="np">+ Add plan</button></div>
  <p class="mute small" style="margin:6px 0 14px">Plan shopping trips and work days. Every plan also shows in Mark Calendar (green “Mark-Get”).</p>
  <div class="calwrap"><div class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px"><button class="btn sm ghost" id="cprev" aria-label="Previous month">‹</button><h2 style="margin:0">${MON[calM]} ${calY}</h2><div class="row"><button class="btn sm ghost" id="ctoday">Today</button><button class="btn sm ghost" id="cnext" aria-label="Next month">›</button></div></div>
@@ -1198,27 +1208,52 @@ function renderCalendar(m){
  m.querySelectorAll("[data-plshop]").forEach(x=>x.onclick=()=>{const s=shops.find(y=>y.key===x.dataset.plshop);openPlan(null,{date:calSel&&calSel>=td?calSel:td,kind:"shop",place:s.name+(s.loc?" ("+s.loc+")":""),orders:s.orders})});
 }
 function fmtDay(k){const d=new Date(k+"T00:00:00");return isNaN(d)?k:d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})}
-function openPlan(p,pre){const isNew=!p;const d=Object.assign({kind:"shop",date:todayL(),start:"10:00",end:"12:00",place:"",orders:[],note:"",done:false},pre||{},p||{});
- $("#modal").innerHTML=`<div class="modal" id="mb"><div class="card" role="dialog" aria-modal="true" aria-labelledby="pt"><h2 id="pt">${isNew?"New plan":"Edit plan"}</h2>
+function openPlan(p,pre){const isNew=!p;const d=Object.assign({kind:"shop",date:todayL(),start:"10:00",end:"12:00",place:"",orders:[],note:"",done:false,topic:"",platforms:[],status:"idea"},pre||{},p||{});
+ $("#modal").innerHTML=`<div class="modal" id="mb"><div class="card" role="dialog" aria-modal="true" aria-labelledby="pt"><h2 id="pt">${d.kind==="content"?(isNew?"New post":"Edit post"):(isNew?"New plan":"Edit plan")}</h2>
  <div class="grid">
  <div><label for="pk">Type</label><select id="pk">${PLAN_KINDS.map(k=>`<option value="${k[0]}" ${k[0]===d.kind?"selected":""}>${k[1]}</option>`).join("")}</select></div>
- <div class="grid g3"><div><label for="pd">Date</label><input id="pd" type="date" value="${esc(d.date)}"></div><div><label for="ps">From</label><input id="ps" type="time" value="${esc(d.start)}"></div><div><label for="pe">To</label><input id="pe" type="time" value="${esc(d.end)}"></div></div>
- <div><label for="pp">Where (shop / mall / area)</label><input id="pp" list="dl-pshops" value="${esc(d.place)}" placeholder="e.g. Platinum Fashion Mall"><datalist id="dl-pshops">${S.suppliers.map(s=>`<option value="${esc(s.name+(s.location?" ("+s.location+")":""))}">`).join("")}</datalist></div>
- <div><label for="po">Orders (order numbers, comma separated)</label><input id="po" value="${esc((d.orders||[]).join(", "))}" placeholder="MGB2612-0001, MGB2612-0002"></div>
- <div><label for="pn">Note / what to get</label><textarea id="pn" rows="3">${esc(d.note)}</textarea></div>
+ <div id="pcbox" class="grid" ${d.kind==="content"?"":"hidden"}>
+  <div><label for="ptp">Content topic</label><input id="ptp" value="${esc(d.topic)}" placeholder="e.g. 5 must-buy items at Platinum this week"></div>
+  <div><label>Post on</label><div class="chips">${PLATFORMS.map(x=>`<button type="button" class="chip${(d.platforms||[]).includes(x)?" on":""}" data-pf="${x}" aria-pressed="${(d.platforms||[]).includes(x)}">${x}</button>`).join("")}</div></div>
+  <div><label for="pst">Status</label><select id="pst">${POST_ST.map(x=>`<option value="${x[0]}" ${x[0]===postSt(d)?"selected":""}>${x[1]}</option>`).join("")}</select></div>
+ </div>
+ <div class="grid g3"><div><label for="pd">Date${d.kind==="content"?" (optional for ideas)":""}</label><input id="pd" type="date" value="${esc(d.date)}"></div><div><label for="ps">From</label><input id="ps" type="time" value="${esc(d.start)}"></div><div><label for="pe">To</label><input id="pe" type="time" value="${esc(d.end)}"></div></div>
+ <div id="psbox" class="grid" ${d.kind==="content"?"hidden":""}><div><label for="pp">Where (shop / mall / area)</label><input id="pp" list="dl-pshops" value="${esc(d.place)}" placeholder="e.g. Platinum Fashion Mall"><datalist id="dl-pshops">${S.suppliers.map(s=>`<option value="${esc(s.name+(s.location?" ("+s.location+")":""))}">`).join("")}</datalist></div>
+ <div><label for="po">Orders (order numbers, comma separated)</label><input id="po" value="${esc((d.orders||[]).join(", "))}" placeholder="MGB2612-0001, MGB2612-0002"></div></div>
+ <div><label for="pn" id="pnl">${d.kind==="content"?"Caption / notes":"Note / what to get"}</label><textarea id="pn" rows="3">${esc(d.note)}</textarea></div>
  ${isNew?"":`<label class="paid"><input type="checkbox" id="pdn" ${d.done?"checked":""}> Done</label>`}
  </div>
  <div class="row" style="justify-content:space-between;margin-top:14px">${isNew?"<span></span>":`<button class="btn ghost" id="pdel" style="color:#C62828">Delete</button>`}<div class="row"><button class="btn ghost" id="mx">Cancel</button><button class="btn red" id="psv">Save</button></div></div></div></div>`;
  $("#mx").onclick=closeModal;$("#mb").onclick=e=>{if(e.target.id==="mb")closeModal()};
- $("#psv").onclick=async()=>{const date=$("#pd").value;if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){toast("Pick a date");return}
+ $("#pk").onchange=()=>{const c=$("#pk").value==="content";$("#pcbox").hidden=!c;$("#psbox").hidden=c;$("#pnl").textContent=c?"Caption / notes":"Note / what to get"};
+ $("#modal").querySelectorAll("[data-pf]").forEach(b=>b.onclick=()=>{const on=!b.classList.contains("on");b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)});
+ $("#psv").onclick=async()=>{const date=$("#pd").value,isC=$("#pk").value==="content";
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)&&!(isC&&!date)){toast("Pick a date");return}
+  if(isC&&!$("#ptp").value.trim()){toast("Add the content topic");return}
   let start=$("#ps").value||"",end=$("#pe").value||"";if(start&&end&&end<=start){toast("“To” must be after “From”");return}
-  const n={kind:$("#pk").value,date,start,end,place:$("#pp").value.trim(),orders:$("#po").value.split(/[,\s]+/).map(x=>x.trim()).filter(Boolean),
+  const n={kind:$("#pk").value,date,start,end,place:isC?"":$("#pp").value.trim(),orders:isC?[]:$("#po").value.split(/[,\s]+/).map(x=>x.trim()).filter(Boolean),
    note:$("#pn").value.trim(),done:isNew?false:!!($("#pdn")&&$("#pdn").checked),updatedAt:Date.now(),by:S.me&&S.me.id||""};
+  if(isC){n.topic=$("#ptp").value.trim();n.platforms=[...$("#modal").querySelectorAll("[data-pf].on")].map(b=>b.dataset.pf);n.status=$("#pst").value;
+   if(n.done)n.status="posted";n.done=n.status==="posted";if(!date){n.start="";n.end=""}}
   const id=isNew?"p"+rid():p.id;const b=$("#psv");b.disabled=true;
-  try{await db.doc("plans/"+id).set(n);calY=+date.slice(0,4);calM=+date.slice(5,7)-1;calSel=date;closeModal();toast("Saved · also in Mark Calendar");render()}
+  try{await db.doc("plans/"+id).set(n);if(date){calY=+date.slice(0,4);calM=+date.slice(5,7)-1;if(S.view==="calendar")calSel=date}closeModal();toast(date?"Saved · also in Mark Calendar":"Saved");render()}
   catch(e){b.disabled=false;toast("Couldn’t save")}};
  const del=$("#pdel");if(del)del.onclick=()=>confirmBox("Delete this plan?",async()=>{try{await db.doc("plans/"+p.id).delete();toast("Deleted")}catch(e){toast("Delete failed")}render()});
- $("#pp").focus()}
+ ($("#pk").value==="content"?$("#ptp"):$("#pp")).focus()}
+/* ---------- posts: social media content tasks (plans with kind "content") ---------- */
+function renderPosts(m){const td=todayL(),posts=S.plans.filter(p=>p.kind==="content");
+ const col=st=>posts.filter(p=>postSt(p)===st).sort((a,b)=>(a.date||"9999").localeCompare(b.date||"9999")||String(a.topic).localeCompare(String(b.topic)));
+ const card=p=>{const late=p.date&&p.date<td&&postSt(p)!=="posted";return `<div class="pcard"><button type="button" class="pmain" data-plan="${esc(p.id)}"><b>${esc(p.topic||"Content post")}</b>
+  <small>${p.date?`<span${late?' class="tag-warn"':""}>${esc(fmtDay(p.date))}${p.start?" · "+esc(p.start):""}${late?" · overdue":""}</span>`:`<span>No date yet</span>`}${(p.platforms||[]).length?" · "+esc(p.platforms.join(", ")):""}</small>${p.note?`<small class="pnote">${esc(p.note)}</small>`:""}</button>
+  ${postSt(p)!=="posted"?`<button type="button" class="btn sm" data-next="${esc(p.id)}">${postSt(p)==="ready"?"✓ Posted":"Next →"}</button>`:""}</div>`};
+ m.innerHTML=`<div class="row" style="justify-content:space-between"><h1>Posts</h1><button class="btn red" id="npost">+ New post</button></div>
+ <p class="mute small" style="margin:6px 0 14px">Social media to-do list. Posts with a date also show in Calendar and in Mark Calendar.</p>
+ <div class="pboard">${POST_ST.map(([k,l])=>{const a=col(k);return `<section class="card pcol"><h2>${l} <span class="mute small">${a.length}</span></h2><div class="list">${a.length?(k==="posted"?a.slice(-10).reverse():a).map(card).join(""):`<p class="mute small">—</p>`}</div></section>`}).join("")}</div>`;
+ $("#npost").onclick=()=>openPlan(null,{kind:"content",date:"",start:"",end:"",status:"idea"});
+ m.querySelectorAll("[data-plan]").forEach(x=>x.onclick=()=>openPlan(S.plans.find(p=>p.id===x.dataset.plan)));
+ m.querySelectorAll("[data-next]").forEach(x=>x.onclick=async()=>{const p=S.plans.find(q=>q.id===x.dataset.next);if(!p)return;
+  const order=POST_ST.map(y=>y[0]),nx=order[Math.min(order.indexOf(postSt(p))+1,3)];x.disabled=true;
+  try{await db.doc("plans/"+p.id).set({status:nx,done:nx==="posted",updatedAt:Date.now()},{merge:true});toast(nx==="posted"?"Marked as posted":"Moved to "+POST_ST.find(y=>y[0]===nx)[1])}catch(e){x.disabled=false;toast("Couldn’t update")}})}
 
 function renderSuppliers(m){
  const q=norm(S.sq);
@@ -1399,7 +1434,7 @@ async function start(){
  const done=()=>{if(++got>=6&&!S.loaded){S.loaded=true;clearTimeout(tm);render();backfillCodes()}};
  let a=false,b=false;
  db.collection("orders").onSnapshot(s=>{S.orders=s.docs.map(d=>Object.assign({},d.data(),{id:d.id}));if(!a){a=true;done()}else if(!draft)render()},e=>{S.note="Couldn’t load orders";clearTimeout(tm);render()});
- db.collection("plans").onSnapshot(s=>{S.plans=s.docs.map(d=>Object.assign({},d.data(),{id:d.id}));if(S.loaded&&!draft&&S.view==="calendar")render()},()=>{});
+ db.collection("plans").onSnapshot(s=>{S.plans=s.docs.map(d=>Object.assign({},d.data(),{id:d.id}));if(S.loaded&&!draft&&(S.view==="calendar"||S.view==="posts"))render()},()=>{});
  db.collection("customers").onSnapshot(s=>{S.customers=s.docs.map(d=>Object.assign({},d.data(),{id:d.id}));if(!b){b=true;done()}else if(!draft)render()},e=>{S.note="Couldn’t load customers";clearTimeout(tm);render()});
  let c3=false,c4=false,c5=false,c6=false;
  db.collection("credits").onSnapshot(s=>{S.credits=s.docs.map(d=>Object.assign({},d.data(),{id:d.id}));if(!c6){c6=true;done()}else if(!draft)render();else totals()},e=>{if(!c6){c6=true;done()}});
