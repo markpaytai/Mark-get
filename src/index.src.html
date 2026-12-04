@@ -104,6 +104,20 @@ input:disabled{opacity:.5;cursor:not-allowed}
 .empty{padding:40px 16px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:16px}
 pre.copy{white-space:pre-wrap;background:#FAFCF8;border:1px solid var(--line);border-radius:10px;padding:12px;font:14px/1.5 Kanit,sans-serif;margin:0}
 @media(max-width:600px){h1{font-size:24px}.oi{grid-template-columns:minmax(0,1fr) auto}.oi .no{grid-column:1/-1}.items thead{display:none}.items tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}.items td{border:0;padding:0}.items td.wide{grid-column:1/-1}}
+.calwrap{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px;align-items:start}
+@media(max-width:900px){.calwrap{grid-template-columns:minmax(0,1fr)}}
+.cgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cwd{font-size:12px;color:var(--mute);text-align:center;padding:2px 0}
+.cday{min-height:86px;display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;text-align:left;font:inherit;color:inherit;overflow:hidden}
+.cday:hover{border-color:#A9C79A}.cday.out{opacity:.45}.cday.today{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}.cday.sel{background:#E6F2DF}
+.cdn{font-size:13px;font-weight:600}.cday.today .cdn{color:var(--red)}
+.cchip{display:block;font-size:11.5px;line-height:1.3;background:var(--red);color:#fff;border-radius:6px;padding:2px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cchip.done{background:#CFE3C4;color:#2F4A26;text-decoration:line-through}.cmore{font-size:11px;color:var(--mute)}
+@media(max-width:600px){.cday{min-height:58px;padding:4px}.cchip{font-size:0;height:6px;padding:0;border-radius:3px}.cmore{font-size:10px}}
+.prow{display:flex;gap:12px;align-items:center;width:100%;text-align:left;font:inherit;color:inherit;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;min-height:48px}
+.prow:hover{border-color:#A9C79A}.prow.done{opacity:.6}.pdt{display:flex;flex-direction:column;min-width:88px}.pdt small,.pbody small{color:var(--mute);font-size:13px}
+.pbody{display:flex;flex-direction:column;flex:1;min-width:0}.prow .st{margin-left:auto}
+.srow{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}.srow:last-child{border-bottom:0}.srow>span{display:flex;flex-direction:column;min-width:0}.srow small{color:var(--mute);font-size:13px}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 </head>
@@ -157,7 +171,7 @@ let UID=null;
 async function myPrefs(){if(UID===null){try{const u=await claude.use("user");UID=(u&&await u.id())||""}catch(e){UID=""}}
  if(!UID)return null;try{const d=await claude.use("db");return d?d.doc("data/users/"+UID+"/prefs"):null}catch(e){return null}}
 
-let db=null,S={orders:[],customers:[],suppliers:[],staff:[],credits:[],me:null,sq:"",loaded:false,note:"",view:"orders",filter:"active",q:"",cq:""};
+let db=null,S={plans:[],orders:[],customers:[],suppliers:[],staff:[],credits:[],me:null,sq:"",loaded:false,note:"",view:"orders",filter:"active",q:"",cq:""};
 let draft=null; /* the order open in the docket */
 
 /* ---------- money ---------- */
@@ -196,20 +210,21 @@ function loginView(){
 /* ---------- shell ---------- */
 function shell(){
  $("#app").innerHTML=`<header class="top"><img src="${LOGO}" alt=""><div class="brand" style="color:var(--red);font-size:20px">Mark-Get<small>Personal shopping · POS</small></div>
- <nav aria-label="Menu"><a href="#orders" data-v="orders">Orders</a><a href="#customers" data-v="customers">Customers</a><a href="#suppliers" data-v="suppliers">Shops</a><a href="#summary" data-v="summary">Reports</a><a href="#settings" data-v="settings">Settings</a>
+ <nav aria-label="Menu"><a href="#orders" data-v="orders">Orders</a><a href="#calendar" data-v="calendar">Calendar</a><a href="#customers" data-v="customers">Customers</a><a href="#suppliers" data-v="suppliers">Shops</a><a href="#summary" data-v="summary">Reports</a><a href="#settings" data-v="settings">Settings</a>
  </nav><div class="who"><span><b>${esc(S.me.name)}</b> · ${esc(S.me.id)} ${isOwner()?"(owner)":""}</span><a href="#" id="out" style="color:var(--mute)">Sign out</a></div></header><main id="main"></main><div id="panel"></div><div id="modal"></div>`;
  $("#out").addEventListener("click",async e=>{e.preventDefault();await rememberLogin(null);signOut()});
 }
 let setDirty=false;
 function route(){const h=location.hash.slice(1);
  if(setDirty&&S.view==="settings"){if(h==="settings")return;history.replaceState(null,"","#settings");
-  confirmBox("You have unsaved changes in Settings. Leave without saving?",()=>{setDirty=false;location.hash=h||"orders"});return}S.view=["orders","customers","suppliers","summary","settings"].includes(h)?h:"orders";render()}
+  confirmBox("You have unsaved changes in Settings. Leave without saving?",()=>{setDirty=false;location.hash=h||"orders"});return}S.view=["orders","calendar","customers","suppliers","summary","settings"].includes(h)?h:"orders";render()}
 
 function render(){
  document.querySelectorAll("nav a[data-v]").forEach(a=>a.classList.toggle("on",a.dataset.v===S.view));
  const m=$("#main");if(!m)return;
  if(!S.loaded){m.innerHTML=`<div class="empty">${esc(S.note||"Loading data…")}</div>`;return}
  if(S.view==="customers")return renderCustomers(m);
+  if(S.view==="calendar")return renderCalendar(m);
  if(S.view==="summary"){if(!isOwner()){m.innerHTML=`<div class="empty">Reports and profit are for the owner only</div>`;return}return renderSummary(m)}
  if(S.view==="suppliers")return renderSuppliers(m);
  if(S.view==="settings"){if(!isOwner()){m.innerHTML=`<div class="empty">Settings are for the owner only</div>`;return}return renderSettings(m)}
@@ -1125,6 +1140,69 @@ async function syncCatalog(i){const it=draft&&draft.items[i];if(!it||!String(it.
 function supStats(sup){let orders=0,spent=0,units=0;const n=norm(sup.name);
  for(const o of S.orders){if(o.status==="cancel")continue;let hit=false;for(const it of o.items||[])if(norm(it.store)===n){hit=true;spent+=num(it.qty)*(String(it.cost??"")!==""?num(it.cost):num(it.price));units+=num(it.qty)}if(hit)orders++}
  return {orders,spent,units}}
+/* ---------- calendar: shopping trips and other work days (also shown in Mark Calendar) ---------- */
+const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const todayL=()=>ymd(new Date());
+const MON=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const PLAN_KINDS=[["shop","🛍️ Shopping"],["pickup","📦 Pick up"],["pack","🧳 Pack & ship"],["other","📌 Other"]];
+const kindLabel=k=>(PLAN_KINDS.find(x=>x[0]===k)||PLAN_KINDS[3])[1];
+let calY=new Date().getFullYear(),calM=new Date().getMonth(),calSel=null;
+function shopsToVisit(){const m=new Map();
+ S.orders.filter(o=>o.status!=="cancel"&&!o.closed&&!allReceived(o)).forEach(o=>{
+  grShops(o).forEach(g=>{if(o.gr&&o.gr[g.key])return;const sup=S.suppliers.find(s=>norm(s.name)===g.key)||{};
+   if(!m.has(g.key))m.set(g.key,{key:g.key,name:g.name,loc:sup.location||"",orders:[],items:0});
+   const x=m.get(g.key);if(!x.orders.includes(o.no))x.orders.push(o.no);x.items+=g.rows.reduce((a,i)=>a+num(((o.items||[])[i]||{}).qty||1),0)})});
+ const planned=S.plans.filter(p=>!p.done&&p.date>=todayL()).map(p=>norm(p.place));
+ return [...m.values()].map(x=>Object.assign(x,{planned:planned.some(n=>n===x.key||n.startsWith(x.key+" ("))})).sort((a,b)=>a.name.localeCompare(b.name))}
+function renderCalendar(m){
+ const first=new Date(calY,calM,1),start=new Date(calY,calM,1-((first.getDay()+6)%7)),td=todayL();
+ const byDay={};S.plans.forEach(p=>{(byDay[p.date]=byDay[p.date]||[]).push(p)});Object.values(byDay).forEach(a=>a.sort((x,y)=>String(x.start).localeCompare(String(y.start))));
+ let cells="";for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const k=ymd(d),inM=d.getMonth()===calM,ps=byDay[k]||[];
+  if(i===35&&!inM)break;
+  cells+=`<button type="button" class="cday${inM?"":" out"}${k===td?" today":""}${k===calSel?" sel":""}" data-day="${k}" aria-label="${d.getDate()} ${MON[d.getMonth()]}${ps.length?", "+ps.length+" plan"+(ps.length>1?"s":""):""}"><span class="cdn">${d.getDate()}</span>${ps.slice(0,3).map(p=>`<span class="cchip${p.done?" done":""}">${esc(p.start||"")} ${esc(p.place||p.title||kindLabel(p.kind))}</span>`).join("")}${ps.length>3?`<span class="cmore">+${ps.length-3} more</span>`:""}</button>`}
+ const upcoming=S.plans.filter(p=>p.date>=td&&!p.done).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start)).slice(0,12);
+ const dayList=calSel?(byDay[calSel]||[]):null;
+ const shops=shopsToVisit();
+ const planRow=p=>`<button type="button" class="prow${p.done?" done":""}" data-plan="${esc(p.id)}"><span class="pdt"><b>${esc(fmtDay(p.date))}</b><small>${esc(p.start||"")}${p.end?"–"+esc(p.end):""}</small></span><span class="pbody"><b>${esc(kindLabel(p.kind))}${p.place?" · "+esc(p.place):""}</b>${(p.orders||[]).length?`<small>Orders: ${esc(p.orders.join(", "))}</small>`:""}${p.note?`<small>${esc(p.note)}</small>`:""}</span>${p.done?`<span class="st tag-ok">Done</span>`:""}</button>`;
+ m.innerHTML=`<div class="row" style="justify-content:space-between"><h1>Calendar</h1><button class="btn red" id="np">+ Add plan</button></div>
+ <p class="mute small" style="margin:6px 0 14px">Plan shopping trips and work days. Every plan also shows in Mark Calendar (green “Mark-Get”).</p>
+ <div class="calwrap"><div class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px"><button class="btn sm ghost" id="cprev" aria-label="Previous month">‹</button><h2 style="margin:0">${MON[calM]} ${calY}</h2><div class="row"><button class="btn sm ghost" id="ctoday">Today</button><button class="btn sm ghost" id="cnext" aria-label="Next month">›</button></div></div>
+ <div class="cgrid">${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(x=>`<span class="cwd">${x}</span>`).join("")}${cells}</div></div>
+ <div class="grid" style="align-content:start">
+ ${dayList?`<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(fmtDay(calSel))}</h2><button class="btn sm red" id="npd">+ Add</button></div><div class="list">${dayList.length?dayList.map(planRow).join(""):`<p class="mute small">Nothing planned</p>`}</div></div>`:""}
+ <div class="card"><h2>Coming up</h2><div class="list">${upcoming.length?upcoming.map(planRow).join(""):`<p class="mute small">No plans yet. Tap a day or “Add plan”.</p>`}</div></div>
+ <div class="card"><h2>Shops to visit</h2><p class="mute small" style="margin-top:-6px">Shops with items not received yet, from open orders</p><div class="list">${shops.length?shops.map(x=>`<div class="srow"><span><b>${esc(x.name)}${x.loc?` <span class="mute small" style="font-weight:400">· ${esc(x.loc)}</span>`:""}</b><small>${x.items} item${x.items===1?"":"s"} · ${esc(x.orders.join(", "))}</small></span>${x.planned?`<span class="st tag-ok">Planned</span>`:`<button class="btn sm" data-plshop="${esc(x.key)}">Plan trip</button>`}</div>`).join(""):`<p class="mute small">Nothing waiting to be bought</p>`}</div></div>
+ </div></div>`;
+ $("#cprev").onclick=()=>{calM--;if(calM<0){calM=11;calY--}render()};$("#cnext").onclick=()=>{calM++;if(calM>11){calM=0;calY++}render()};
+ $("#ctoday").onclick=()=>{const n=new Date();calY=n.getFullYear();calM=n.getMonth();calSel=todayL();render()};
+ $("#np").onclick=()=>openPlan(null,{date:calSel||td});const b=$("#npd");if(b)b.onclick=()=>openPlan(null,{date:calSel});
+ m.querySelectorAll("[data-day]").forEach(x=>x.onclick=()=>{calSel=calSel===x.dataset.day?null:x.dataset.day;render()});
+ m.querySelectorAll("[data-plan]").forEach(x=>x.onclick=()=>openPlan(S.plans.find(p=>p.id===x.dataset.plan)));
+ m.querySelectorAll("[data-plshop]").forEach(x=>x.onclick=()=>{const s=shops.find(y=>y.key===x.dataset.plshop);openPlan(null,{date:calSel&&calSel>=td?calSel:td,kind:"shop",place:s.name+(s.loc?" ("+s.loc+")":""),orders:s.orders})});
+}
+function fmtDay(k){const d=new Date(k+"T00:00:00");return isNaN(d)?k:d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})}
+function openPlan(p,pre){const isNew=!p;const d=Object.assign({kind:"shop",date:todayL(),start:"10:00",end:"12:00",place:"",orders:[],note:"",done:false},pre||{},p||{});
+ $("#modal").innerHTML=`<div class="modal" id="mb"><div class="card" role="dialog" aria-modal="true" aria-labelledby="pt"><h2 id="pt">${isNew?"New plan":"Edit plan"}</h2>
+ <div class="grid">
+ <div><label for="pk">Type</label><select id="pk">${PLAN_KINDS.map(k=>`<option value="${k[0]}" ${k[0]===d.kind?"selected":""}>${k[1]}</option>`).join("")}</select></div>
+ <div class="grid g3"><div><label for="pd">Date</label><input id="pd" type="date" value="${esc(d.date)}"></div><div><label for="ps">From</label><input id="ps" type="time" value="${esc(d.start)}"></div><div><label for="pe">To</label><input id="pe" type="time" value="${esc(d.end)}"></div></div>
+ <div><label for="pp">Where (shop / mall / area)</label><input id="pp" list="dl-pshops" value="${esc(d.place)}" placeholder="e.g. Platinum Fashion Mall"><datalist id="dl-pshops">${S.suppliers.map(s=>`<option value="${esc(s.name+(s.location?" ("+s.location+")":""))}">`).join("")}</datalist></div>
+ <div><label for="po">Orders (order numbers, comma separated)</label><input id="po" value="${esc((d.orders||[]).join(", "))}" placeholder="MGB2612-0001, MGB2612-0002"></div>
+ <div><label for="pn">Note / what to get</label><textarea id="pn" rows="3">${esc(d.note)}</textarea></div>
+ ${isNew?"":`<label class="paid"><input type="checkbox" id="pdn" ${d.done?"checked":""}> Done</label>`}
+ </div>
+ <div class="row" style="justify-content:space-between;margin-top:14px">${isNew?"<span></span>":`<button class="btn ghost" id="pdel" style="color:#C62828">Delete</button>`}<div class="row"><button class="btn ghost" id="mx">Cancel</button><button class="btn red" id="psv">Save</button></div></div></div></div>`;
+ $("#mx").onclick=closeModal;$("#mb").onclick=e=>{if(e.target.id==="mb")closeModal()};
+ $("#psv").onclick=async()=>{const date=$("#pd").value;if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){toast("Pick a date");return}
+  let start=$("#ps").value||"",end=$("#pe").value||"";if(start&&end&&end<=start){toast("“To” must be after “From”");return}
+  const n={kind:$("#pk").value,date,start,end,place:$("#pp").value.trim(),orders:$("#po").value.split(/[,\s]+/).map(x=>x.trim()).filter(Boolean),
+   note:$("#pn").value.trim(),done:isNew?false:!!($("#pdn")&&$("#pdn").checked),updatedAt:Date.now(),by:S.me&&S.me.id||""};
+  const id=isNew?"p"+rid():p.id;const b=$("#psv");b.disabled=true;
+  try{await db.doc("plans/"+id).set(n);calY=+date.slice(0,4);calM=+date.slice(5,7)-1;calSel=date;closeModal();toast("Saved · also in Mark Calendar");render()}
+  catch(e){b.disabled=false;toast("Couldn’t save")}};
+ const del=$("#pdel");if(del)del.onclick=()=>confirmBox("Delete this plan?",async()=>{try{await db.doc("plans/"+p.id).delete();toast("Deleted")}catch(e){toast("Delete failed")}render()});
+ $("#pp").focus()}
+
 function renderSuppliers(m){
  const q=norm(S.sq);
  const list=S.suppliers.filter(s=>!q||`${s.name} ${s.location} ${(s.products||[]).map(p=>p.name).join(" ")}`.toLowerCase().includes(q)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
@@ -1304,6 +1382,7 @@ async function start(){
  const done=()=>{if(++got>=6&&!S.loaded){S.loaded=true;clearTimeout(tm);render();backfillCodes()}};
  let a=false,b=false;
  db.collection("orders").onSnapshot(s=>{S.orders=s.docs.map(d=>Object.assign({},d.data(),{id:d.id}));if(!a){a=true;done()}else if(!draft)render()},e=>{S.note="Couldn’t load orders";clearTimeout(tm);render()});
+ db.collection("plans").onSnapshot(s=>{S.plans=s.docs.map(d=>Object.assign({},d.data(),{id:d.id}));if(S.loaded&&!draft&&S.view==="calendar")render()},()=>{});
  db.collection("customers").onSnapshot(s=>{S.customers=s.docs.map(d=>Object.assign({},d.data(),{id:d.id}));if(!b){b=true;done()}else if(!draft)render()},e=>{S.note="Couldn’t load customers";clearTimeout(tm);render()});
  let c3=false,c4=false,c5=false,c6=false;
  db.collection("credits").onSnapshot(s=>{S.credits=s.docs.map(d=>Object.assign({},d.data(),{id:d.id}));if(!c6){c6=true;done()}else if(!draft)render();else totals()},e=>{if(!c6){c6=true;done()}});

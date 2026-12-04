@@ -18,6 +18,9 @@ service cloud.firestore {
     match /settings/{id} { allow read: if isStaff(); allow write: if isOwner(); }
     match /termsimg/{id} { allow read: if isStaff(); allow write: if isOwner(); }
 
+    // shopping plans: staff change them; Mark Calendar reads them with an anonymous sign-in
+    match /plans/{id} { allow read: if request.auth != null; allow write: if isStaff(); }
+
     // day-to-day data
     match /{col}/{id} {
       allow read: if isStaff();
