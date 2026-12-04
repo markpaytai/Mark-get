@@ -1,0 +1,27 @@
+rules_version = '2';
+// Only signed-in, active staff can use the POS. Staff logins are Firebase Auth users
+// named <id>@mark-gets.app, each with a matching document in /staff/<ID>.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function sid() { return request.auth.token.email.split('@')[0].upper(); }
+    function me() { return get(/databases/$(database)/documents/staff/$(sid())).data; }
+    function isStaff() {
+      return request.auth != null && request.auth.token.email != null
+        && request.auth.token.email.split('@')[1] == 'mark-gets.app'
+        && exists(/databases/$(database)/documents/staff/$(sid()))
+        && me().get('active', true) != false;
+    }
+    function isOwner() { return isStaff() && me().get('role', 'staff') == 'owner'; }
+
+    // staff list, shop settings and the terms picture: everyone reads, only the owner changes
+    match /staff/{id} { allow read: if isStaff(); allow write: if isOwner(); }
+    match /settings/{id} { allow read: if isStaff(); allow write: if isOwner(); }
+    match /termsimg/{id} { allow read: if isStaff(); allow write: if isOwner(); }
+
+    // day-to-day data
+    match /{col}/{id} {
+      allow read: if isStaff();
+      allow write: if isStaff() && col in ['orders', 'customers', 'suppliers', 'credits', 'slips', 'photos'];
+    }
+  }
+}

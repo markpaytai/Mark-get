@@ -1,0 +1,29 @@
+name: Deploy Mark-Gets POS
+# Push to main -> https://<project-id>.web.app goes live (hosting + staff logins; Firestore rules when the service account may deploy them).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Setup and deploy
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then echo "::error title=Missing secret::Add FIREBASE_SERVICE_ACCOUNT in Settings > Secrets and variables > Actions"; exit 1; fi
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          P=$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS)).project_id)")
+          npm i --no-save firebase-admin@12 >/dev/null
+          python3 tools/port.py
+          node tools/setup.mjs
+          npx -y firebase-tools@13 hosting:sites:create "$P" --project "$P" --non-interactive >/dev/null 2>&1 || true
+          npx -y firebase-tools@13 deploy --only hosting --project "$P" --non-interactive
+          # rules need the "Firebase Rules Admin" role on the service account; without it, paste firestore.rules in the console
+          npx -y firebase-tools@13 deploy --only firestore:rules --project "$P" --non-interactive || echo "::warning title=Firestore rules not deployed::Paste firestore.rules in Firebase console > Firestore > Rules, or give the service account the Firebase Rules Admin role"
+          echo "::notice title=Live::https://$P.web.app (first login MG001 / 1111 - change the PIN)"
