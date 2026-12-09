@@ -135,6 +135,8 @@ pre.copy{white-space:pre-wrap;background:#FAFCF8;border:1px solid var(--line);bo
 .pcol h2{font-size:17px;margin-bottom:6px}.pcard{display:flex;flex-direction:column;gap:6px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .pmain{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:2px}.pmain:focus-visible{outline:2px solid var(--red);outline-offset:2px;border-radius:6px}.pmain small{color:var(--mute);font-size:13px}
 .pnote{white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.pcard .btn{align-self:flex-start}
+.shipres{display:flex;flex-direction:column;gap:4px}.shipres.best{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}.shipprice{font-size:34px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.1;margin-top:6px}
+tr.hl td{background:#E6F2DF;font-weight:600}
 .srow{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}.srow:last-child{border-bottom:0}.srow>span{display:flex;flex-direction:column;min-width:0}.srow small{color:var(--mute);font-size:13px}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
@@ -228,14 +230,14 @@ function loginView(){
 /* ---------- shell ---------- */
 function shell(){
  $("#app").innerHTML=`<header class="top"><img src="${LOGO}" alt=""><div class="brand" style="color:var(--red);font-size:20px">Mark-Get<small>Personal shopping · POS</small></div>
- <nav aria-label="Menu"><a href="#orders" data-v="orders">Orders</a><a href="#calendar" data-v="calendar">Calendar</a><a href="#posts" data-v="posts">Posts</a><a href="#customers" data-v="customers">Customers</a><a href="#suppliers" data-v="suppliers">Shops</a><a href="#summary" data-v="summary">Reports</a><a href="#settings" data-v="settings">Settings</a>
+ <nav aria-label="Menu"><a href="#orders" data-v="orders">Orders</a><a href="#calendar" data-v="calendar">Calendar</a><a href="#posts" data-v="posts">Posts</a><a href="#shipping" data-v="shipping">Shipping</a><a href="#customers" data-v="customers">Customers</a><a href="#suppliers" data-v="suppliers">Shops</a><a href="#summary" data-v="summary">Reports</a><a href="#settings" data-v="settings">Settings</a>
  </nav><div class="who"><span><b>${esc(S.me.name)}</b> · ${esc(S.me.id)} ${isOwner()?"(owner)":""}</span><a href="#" id="out" style="color:var(--mute)">Sign out</a></div></header><main id="main"></main><div id="panel"></div><div id="modal"></div>`;
  $("#out").addEventListener("click",async e=>{e.preventDefault();await rememberLogin(null);signOut()});
 }
 let setDirty=false;
 function route(){const h=location.hash.slice(1);
  if(setDirty&&S.view==="settings"){if(h==="settings")return;history.replaceState(null,"","#settings");
-  confirmBox("You have unsaved changes in Settings. Leave without saving?",()=>{setDirty=false;location.hash=h||"orders"});return}S.view=["orders","calendar","posts","customers","suppliers","summary","settings"].includes(h)?h:"orders";render()}
+  confirmBox("You have unsaved changes in Settings. Leave without saving?",()=>{setDirty=false;location.hash=h||"orders"});return}S.view=["orders","calendar","posts","shipping","customers","suppliers","summary","settings"].includes(h)?h:"orders";render()}
 
 function render(){
  document.querySelectorAll("nav a[data-v]").forEach(a=>a.classList.toggle("on",a.dataset.v===S.view));
@@ -244,6 +246,7 @@ function render(){
  if(S.view==="customers")return renderCustomers(m);
   if(S.view==="calendar")return renderCalendar(m);
   if(S.view==="posts")return renderPosts(m);
+  if(S.view==="shipping")return renderShipping(m);
  if(S.view==="summary"){if(!isOwner()){m.innerHTML=`<div class="empty">Reports and profit are for the owner only</div>`;return}return renderSummary(m)}
  if(S.view==="suppliers")return renderSuppliers(m);
  if(S.view==="settings"){if(!isOwner()){m.innerHTML=`<div class="empty">Settings are for the owner only</div>`;return}return renderSettings(m)}
@@ -1254,6 +1257,172 @@ function renderPosts(m){const td=todayL(),posts=S.plans.filter(p=>p.kind==="cont
  m.querySelectorAll("[data-next]").forEach(x=>x.onclick=async()=>{const p=S.plans.find(q=>q.id===x.dataset.next);if(!p)return;
   const order=POST_ST.map(y=>y[0]),nx=order[Math.min(order.indexOf(postSt(p))+1,3)];x.disabled=true;
   try{await db.doc("plans/"+p.id).set({status:nx,done:nx==="posted",updatedAt:Date.now()},{merge:true});toast(nx==="posted"?"Marked as posted":"Moved to "+POST_ST.find(y=>y[0]===nx)[1])}catch(e){x.disabled=false;toast("Couldn’t update")}})}
+
+/* Thailand Post rate tables (copied from HYPE SELECTION shared/epacket.js + shared/emsworld.js) */
+/* Thailand Post ePacket — official rates, one source for the shop page and the payment worker.
+   Source: ประกาศบริษัท ไปรษณีย์ไทย จำกัด เรื่อง อัตราค่าบริการ ePacket ระหว่างประเทศ (16 Dec 2025, effective 6 Jan 2026, 105 destinations)
+   and เรื่อง อัตราค่าบริการ ePacket ปลายทางสหรัฐอเมริกา (3 Oct 2025, effective 6 Oct 2025, DDP: duties paid by the sender).
+   When Thailand Post changes its rates, update the numbers here; build.py copies this file into the shop page. */
+
+/* country (as shown on the shop) → ePacket zone 1–17 */
+const EPK_ZONE = {
+  "Albania": 11, "Algeria": 8, "Argentina": 16, "Armenia": 7, "Australia": 6, "Austria": 13, "Azerbaijan": 7,
+  "Bahrain": 6, "Bangladesh": 6, "Belarus": 5, "Belgium": 13, "Bhutan": 2, "Bosnia and Herzegovina": 13, "Brazil": 14, "Brunei": 5, "Bulgaria": 5,
+  "Cambodia": 1, "Canada": 16, "China": 1, "Colombia": 14, "Côte d'Ivoire": 8, "Croatia": 11, "Cyprus": 8, "Czech Republic": 8,
+  "Denmark": 13, "Djibouti": 14, "Egypt": 8, "Estonia": 8, "Ethiopia": 11, "Finland": 11, "France": 7,
+  "Georgia": 8, "Germany": 9, "Ghana": 11, "Greece": 13, "Hong Kong": 1, "Hungary": 10,
+  "Iceland": 13, "India": 2, "Indonesia": 1, "Iran": 7, "Iraq": 7, "Ireland": 10, "Israel": 8, "Italy": 10,
+  "Japan": 3, "Jordan": 12, "Kazakhstan": 8, "Kenya": 7, "South Korea": 1, "Kuwait": 7, "Kyrgyzstan": 8,
+  "Laos": 1, "Latvia": 16, "Lebanon": 7, "Lithuania": 13, "Luxembourg": 11,
+  "Macao": 3, "North Macedonia": 14, "Madagascar": 8, "Malaysia": 1, "Maldives": 2, "Malta": 11, "Mauritius": 8, "Mexico": 17,
+  "Moldova": 11, "Mongolia": 7, "Morocco": 7, "Mozambique": 11, "Myanmar": 1,
+  "Nepal": 10, "Netherlands": 13, "New Zealand": 7, "Nigeria": 7, "Norway": 13, "Oman": 10,
+  "Pakistan": 5, "Panama": 14, "Philippines": 1, "Poland": 11, "Portugal": 13, "Qatar": 11,
+  "Romania": 10, "Russia": 12, "Rwanda": 8, "Saudi Arabia": 11, "Senegal": 14, "Serbia": 8, "Singapore": 1, "Slovakia": 16, "Slovenia": 13,
+  "South Africa": 10, "Spain": 15, "Sri Lanka": 4, "Sweden": 15, "Switzerland": 13,
+  "Taiwan": 1, "Tanzania": 13, "Tunisia": 8, "Türkiye": 11, "United Arab Emirates": 5, "United Kingdom": 7, "Uzbekistan": 7,
+  "Vietnam": 1, "Zambia": 11
+};
+
+/* baht per piece, by zone, for 1–100 g, 101–200 g, … 1,901–2,000 g */
+const EPK_RATES = {
+  1: [175, 195, 240, 285, 330, 370, 410, 450, 490, 530, 565, 600, 635, 675, 720, 760, 800, 840, 885, 925],
+  2: [209, 229, 249, 285, 330, 370, 410, 450, 490, 530, 565, 600, 635, 675, 720, 760, 800, 840, 885, 925],
+  3: [189, 209, 240, 285, 330, 370, 410, 450, 490, 530, 565, 600, 635, 675, 720, 760, 800, 840, 885, 925],
+  4: [200, 255, 310, 365, 420, 499, 549, 589, 639, 679, 729, 770, 820, 870, 920, 965, 1010, 1055, 1100, 1145],
+  5: [189, 249, 319, 379, 439, 509, 569, 631, 705, 784, 899, 969, 1039, 1109, 1169, 1240, 1314, 1389, 1468, 1542],
+  6: [250, 275, 330, 385, 440, 490, 550, 605, 665, 720, 780, 835, 890, 950, 1005, 1065, 1120, 1180, 1235, 1295],
+  7: [239, 295, 365, 440, 510, 580, 650, 725, 795, 865, 940, 1010, 1080, 1150, 1225, 1295, 1365, 1440, 1510, 1580],
+  8: [260, 325, 390, 455, 520, 585, 655, 745, 835, 930, 1020, 1110, 1200, 1290, 1380, 1470, 1560, 1655, 1745, 1835],
+  9: [259, 289, 339, 369, 420, 470, 520, 600, 650, 700, 770, 820, 870, 920, 1000, 1065, 1110, 1175, 1230, 1280],
+  10: [286, 358, 429, 512, 598, 684, 770, 856, 941, 1027, 1113, 1199, 1285, 1370, 1456, 1542, 1628, 1714, 1800, 1885],
+  11: [260, 349, 439, 529, 619, 721, 812, 904, 995, 1087, 1198, 1291, 1384, 1477, 1570, 1660, 1760, 1865, 1965, 2070],
+  12: [260, 325, 390, 455, 535, 635, 740, 840, 945, 1045, 1150, 1250, 1355, 1455, 1555, 1660, 1760, 1865, 1965, 2070],
+  13: [260, 340, 430, 520, 610, 725, 840, 960, 1075, 1195, 1310, 1430, 1545, 1660, 1780, 1895, 2015, 2130, 2245, 2365],
+  14: [273, 362, 455, 549, 641, 761, 882, 1008, 1129, 1255, 1349, 1473, 1591, 1710, 1833, 1952, 2075, 2194, 2312, 2436],
+  15: [289, 379, 459, 549, 639, 719, 829, 929, 1009, 1099, 1199, 1299, 1399, 1499, 1599, 1699, 1799, 1899, 1999, 2099],
+  16: [290, 385, 510, 635, 765, 890, 1015, 1140, 1265, 1390, 1520, 1645, 1770, 1895, 2020, 2150, 2275, 2400, 2525, 2650],
+  17: [250, 275, 330, 390, 470, 550, 630, 710, 790, 870, 950, 1030, 1110, 1200, 1280, 1350, 1430, 1510, 1605, 1670]
+};
+
+/* United States (mainland, DDP: import duties paid by the sender): every 100 g to 2 kg, then every 500 g to 5 kg.
+   Alaska, Hawaii and US territories cost more (not offered on the shop: quoted on LINE). Declared value must be USD 60 or less. */
+const EPK_US_100 = [339, 400, 485, 565, 640, 720, 800, 890, 975, 1060, 1150, 1235, 1320, 1410, 1495, 1580, 1665, 1755, 1840, 1925];
+const EPK_US_500 = [2255, 2585, 2915, 3245, 3575, 3905]; // 2,001–2,500 g … 4,501–5,000 g
+const EPK_US_MAX_USD = 60;
+
+/* Thailand Post's own price for one parcel, or 0 when ePacket can't take it.
+   grams: parcel weight · valueThb: goods value (only checked for the US) · usdRate: baht per 1 USD */
+function epacketPostage(country, grams, valueThb, usdRate) {
+  grams = Math.max(1, Math.ceil(+grams || 0));
+  if (country === "United States") {
+    if (grams > 5000) return 0;
+    if (valueThb / (+usdRate || 33) > EPK_US_MAX_USD) return 0;
+    return grams <= 2000 ? EPK_US_100[Math.ceil(grams / 100) - 1] : EPK_US_500[Math.ceil((grams - 2000) / 500) - 1];
+  }
+  const zone = EPK_ZONE[country]; if (!zone) return 0;
+  if (grams <= 2000) return EPK_RATES[zone][Math.ceil(grams / 100) - 1];
+  /* only the United Kingdom takes up to 5 kg: 70 baht per extra 100 g */
+  if (country === "United Kingdom" && grams <= 5000) return EPK_RATES[7][19] + 70 * Math.ceil((grams - 2000) / 100);
+  return 0;
+}
+/* why ePacket can't take a US parcel (for the message on the shop) */
+function epacketUsBlock(grams, valueThb, usdRate) {
+  if (grams > 5000) return "weight";
+  if (valueThb / (+usdRate || 33) > EPK_US_MAX_USD) return "value";
+  return "";
+}
+/* Thailand Post EMS World — official merchandise ("Merchandise หรือ Package") rates, one source for the shop page and the payment worker.
+   Source: ประกาศบริษัท ไปรษณีย์ไทย จำกัด เรื่อง อัตราค่าบริการไปรษณีย์ด่วนพิเศษระหว่างประเทศ (EMS World), 10 Jan 2024, effective 1 Feb 2024, 19 zones.
+   The shop sells up to 10 kg per parcel by EMS World; heavier parcels are quoted on LINE / WhatsApp.
+   When Thailand Post changes its rates, update the numbers here; build.py copies this file into the shop page. */
+
+/* country (as shown on the shop) → EMS World zone 1–19 */
+const EMS_ZONE = {
+  "Argentina": 17, "Australia": 9, "Austria": 5, "Bahrain": 7, "Bangladesh": 6, "Belarus": 8, "Belgium": 12, "Bhutan": 6, "Brazil": 14, "Brunei": 3, "Bulgaria": 7,
+  "Cambodia": 1, "Canada": 5, "China": 10, "Côte d'Ivoire": 3, "Croatia": 7, "Cyprus": 8, "Czech Republic": 4, "Denmark": 4, "Djibouti": 13,
+  "Egypt": 4, "Estonia": 4, "Ethiopia": 13, "Finland": 4, "France": 4, "Germany": 3, "Ghana": 8, "Greece": 12, "Hong Kong": 19, "Hungary": 8,
+  "India": 3, "Indonesia": 2, "Iran": 3, "Ireland": 13, "Israel": 4, "Italy": 4, "Japan": 11, "Kenya": 13, "South Korea": 2, "Kuwait": 11,
+  "Laos": 1, "Lebanon": 11, "Luxembourg": 7, "Macao": 19, "North Macedonia": 4, "Madagascar": 13, "Malaysia": 2, "Maldives": 3, "Mauritius": 3, "Morocco": 5, "Myanmar": 1,
+  "Nepal": 2, "Netherlands": 4, "New Zealand": 14, "Nigeria": 5, "Norway": 13, "Oman": 3, "Pakistan": 3, "Philippines": 2, "Poland": 4, "Portugal": 8,
+  "Qatar": 12, "Romania": 7, "Russia": 18, "Saudi Arabia": 8, "Senegal": 3, "Serbia": 7, "Singapore": 1, "Slovakia": 16, "Slovenia": 7,
+  "South Africa": 7, "Spain": 8, "Sri Lanka": 4, "Sweden": 13, "Switzerland": 15, "Taiwan": 1, "Tanzania": 8, "Tunisia": 4, "Türkiye": 12, "Ukraine": 8,
+  "United Arab Emirates": 3, "United Kingdom": 3, "United States": 17, "Vietnam": 1
+};
+
+/* baht per piece, by zone, for 0–250 g, 251–500 g, 501–1,000 g, then every 500 g up to 10,000 g (21 steps) */
+const EMS_STEPS = [250, 500, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 5500, 6000, 6500, 7000, 7500, 8000, 8500, 9000, 9500, 10000];
+const EMS_RATES = {
+  1: [770, 820, 860, 970, 1070, 1180, 1280, 1380, 1490, 1590, 1700, 1750, 1850, 1950, 2050, 2130, 2230, 2330, 2430, 2530, 2630],
+  2: [880, 960, 1060, 1170, 1270, 1380, 1480, 1580, 1690, 1790, 1900, 2000, 2100, 2210, 2310, 2420, 2520, 2620, 2730, 2830, 2940],
+  3: [1190, 1280, 1380, 1550, 1730, 1900, 2080, 2260, 2430, 2610, 2780, 2960, 3140, 3310, 3490, 3660, 3840, 4020, 4190, 4370, 4540],
+  4: [1760, 1840, 2020, 2210, 2390, 2580, 2760, 2940, 3130, 3310, 3500, 3680, 3860, 4050, 4230, 4420, 4600, 4780, 4970, 5150, 5340],
+  5: [1440, 1600, 1840, 2080, 2320, 2560, 2800, 3040, 3280, 3520, 3760, 4000, 4240, 4480, 4720, 4960, 5200, 5440, 5680, 5920, 6160],
+  6: [1100, 1200, 1330, 1460, 1590, 1720, 1850, 1980, 2110, 2240, 2370, 2500, 2630, 2760, 2890, 3020, 3150, 3280, 3410, 3540, 3670],
+  7: [1760, 1840, 2020, 2210, 2390, 2580, 2760, 2940, 3150, 3410, 3670, 3930, 4190, 4450, 4710, 4970, 5230, 5490, 5760, 6020, 6280],
+  8: [1760, 1840, 2020, 2210, 2390, 2580, 2760, 2940, 3130, 3310, 3500, 3680, 3860, 4050, 4230, 4420, 4600, 4780, 4970, 5150, 5340],
+  9: [1760, 1840, 2020, 2210, 2390, 2580, 2760, 2980, 3300, 3620, 3930, 4190, 4500, 4820, 5130, 5440, 5670, 5980, 6290, 6590, 6900],
+  10: [880, 960, 1060, 1170, 1270, 1410, 1530, 1660, 1920, 2090, 2260, 2330, 2510, 2680, 2850, 3020, 3200, 3370, 3540, 3710, 3880],
+  11: [1060, 1100, 1210, 1320, 1430, 1540, 1650, 1770, 1880, 1910, 2030, 2150, 2280, 2420, 2560, 2700, 2850, 2990, 3130, 3270, 3420],
+  12: [1760, 1840, 2020, 2210, 2390, 2580, 2760, 2940, 3130, 3310, 3500, 3680, 3860, 4050, 4230, 4420, 4600, 4780, 4970, 5150, 5340],
+  13: [1760, 1840, 2020, 2210, 2390, 2580, 2760, 2940, 3130, 3310, 3500, 3680, 3860, 4050, 4230, 4420, 4600, 4780, 4970, 5150, 5340],
+  14: [1760, 1840, 2020, 2210, 2390, 2580, 2930, 3300, 3680, 4060, 4430, 4710, 5090, 5460, 5840, 6220, 6590, 6970, 7350, 7720, 8100],
+  15: [1760, 1840, 2020, 2210, 2390, 2580, 2760, 2940, 3130, 3310, 3500, 3680, 3860, 4050, 4230, 4420, 4600, 4780, 4970, 5150, 5340],
+  16: [1760, 1840, 2020, 2210, 2390, 2580, 2760, 2940, 3250, 3510, 3820, 4020, 4330, 4630, 4940, 5240, 5550, 5850, 6160, 6460, 6760],
+  17: [1850, 1980, 2140, 2430, 2750, 3060, 3350, 3670, 3990, 4310, 4630, 4960, 5280, 5600, 5920, 6240, 6560, 6880, 7210, 7530, 7850],
+  18: [1760, 1840, 2020, 2210, 2420, 3180, 3490, 3800, 4110, 4420, 4730, 5430, 5740, 6050, 6360, 6670, 6970, 7280, 7590, 7900, 8210],
+  19: [1100, 1130, 1150, 1170, 1270, 1380, 1480, 1580, 1690, 1790, 1900, 2000, 2100, 2210, 2310, 2420, 2520, 2620, 2730, 2830, 2940]
+};
+
+/* Thailand Post's own EMS World price for one parcel, or 0 when the shop doesn't send it by EMS World */
+function emsPostage(country, grams) {
+  const zone = EMS_ZONE[country]; if (!zone) return 0;
+  grams = Math.max(1, Math.ceil(+grams || 0));
+  const i = EMS_STEPS.findIndex(t => grams <= t);
+  return i < 0 ? 0 : EMS_RATES[zone][i];
+}
+
+/* ---------- shipping calculator: Thailand Post ePacket + EMS World (same rate tables as HYPE SELECTION) ---------- */
+const POST_COUNTRIES=[...new Set(Object.keys(EPK_ZONE).concat(Object.keys(EMS_ZONE),["United States"]))].sort((a,b)=>a.localeCompare(b));
+let shipQ={country:"",kg:"1",value:"",usd:"33"};
+try{Object.assign(shipQ,JSON.parse(localStorage.getItem("mg_shipq")||"{}"))}catch(e){}
+const thb=n=>"฿"+Math.round(n).toLocaleString("en-US");
+function shipQuote(country,g,valueThb,usd){
+ const epk=epacketPostage(country,g,valueThb,usd),ems=emsPostage(country,g);
+ let epkWhy="";if(!epk){if(country==="United States")epkWhy=epacketUsBlock(g,valueThb,usd)==="value"?"US ePacket only for goods up to USD "+EPK_US_MAX_USD:"US ePacket up to 5 kg";
+  else if(!EPK_ZONE[country])epkWhy="Not sent by ePacket";else epkWhy=country==="United Kingdom"?"UK ePacket up to 5 kg":"ePacket up to 2 kg"}
+ let emsWhy="";if(!ems)emsWhy=EMS_ZONE[country]?"EMS World price list goes up to 10 kg":"Not in the EMS World list";
+ return {epk,ems,epkWhy,emsWhy}}
+function renderShipping(m){
+ const c=POST_COUNTRIES.includes(shipQ.country)?shipQ.country:"",kg=parseFloat(shipQ.kg),g=Math.round((kg||0)*1000),val=parseFloat(shipQ.value)||0,usd=parseFloat(shipQ.usd)||33;
+ const q=c&&g>0?shipQuote(c,g,val,usd):null,best=q?Math.min(...[q.epk,q.ems].filter(Boolean)):0;
+ const card=(name,sub,price,why)=>`<div class="card shipres${price&&price===best?" best":""}"><div class="row" style="justify-content:space-between"><b>${name}</b>${price&&price===best?`<span class="st tag-ok">Cheapest</span>`:""}</div><span class="mute small">${sub}</span><div class="shipprice">${price?thb(price):"—"}</div>${price?"":`<span class="mute small">${esc(why)}</span>`}</div>`;
+ /* the whole table for this country */
+ let table="";if(c){const rows=[];for(let w=500;w<=10000;w+=500){const e=epacketPostage(c,w,val,usd),s=emsPostage(c,w);if(!e&&!s&&w>2000&&!EMS_ZONE[c])break;rows.push([w,e,s])}
+  [250,100].forEach(w=>rows.unshift([w,epacketPostage(c,w,val,usd),emsPostage(c,w)]));
+  table=`<div class="card"><h2>Price table · ${esc(c)}</h2><p class="mute small" style="margin-top:-6px">ePacket zone ${c==="United States"?"US":EPK_ZONE[c]||"—"} · EMS World zone ${EMS_ZONE[c]||"—"} · price per parcel, up to this weight (ePacket goes up every 100 g, so in-between weights cost less than the next row)</p>
+  <div class="scroll"><table><thead><tr><th>Weight</th><th class="money">ePacket</th><th class="money">EMS World</th></tr></thead><tbody>${rows.map(([w,e,s])=>`<tr${g>0&&w>=g&&!rows.some(r=>r[0]>=g&&r[0]<w)?' class="hl"':""}><td>${w<1000?w+" g":(w/1000)+" kg"}</td><td class="money">${e?thb(e):"—"}</td><td class="money">${s?thb(s):"—"}</td></tr>`).join("")}</tbody></table></div></div>`}
+ m.innerHTML=`<h1>Shipping</h1><p class="mute small" style="margin:6px 0 14px">Thailand Post prices for sending abroad (ePacket and EMS World). Type a country and the weight.</p>
+ <div class="calwrap"><div class="grid" style="align-content:start">
+ <div class="card"><div class="grid">
+  <div><label for="shc">Country</label><input id="shc" list="dl-shc" value="${esc(shipQ.country)}" placeholder="Start typing… e.g. Singapore" autocomplete="off"><datalist id="dl-shc">${POST_COUNTRIES.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
+   ${shipQ.country&&!c?`<span class="small" style="color:#C62828">Not in the Thailand Post lists — check the spelling</span>`:""}</div>
+  <div><label for="shk">Weight (kg)</label><input id="shk" type="number" inputmode="decimal" min="0" step="0.1" value="${esc(shipQ.kg)}">
+   <div class="chips" style="margin-top:8px">${[0.5,1,2,3,5,10].map(x=>`<button type="button" class="chip${kg===x?" on":""}" data-kg="${x}">${x} kg</button>`).join("")}</div></div>
+  ${c==="United States"?`<div class="grid g2"><div><label for="shv">Goods value (THB)</label><input id="shv" type="number" inputmode="decimal" min="0" value="${esc(shipQ.value)}" placeholder="for the USD 60 ePacket limit"></div><div><label for="shu">THB per 1 USD</label><input id="shu" type="number" inputmode="decimal" min="1" step="0.1" value="${esc(shipQ.usd)}"></div></div>`:""}
+ </div></div>
+ ${q?`<div class="grid g2">${card("ePacket","Cheaper, tracked, up to 2 kg (US / UK up to 5 kg)",q.epk,q.epkWhy)}${card("EMS World","Faster, tracked, up to 10 kg on this list",q.ems,q.emsWhy)}</div>
+  <p class="mute small" style="margin:0">${esc(c)} · ${g.toLocaleString("en-US")} g. Thailand Post price only: add your shopping fee and packing on top.</p>`:`<div class="empty">Pick a country and a weight to see the price</div>`}
+ </div>${table||`<div class="card"><h2>Price table</h2><p class="mute small">Shows every weight step for the country you pick.</p></div>`}</div>
+ <p class="mute small" style="margin-top:14px">Rates: Thailand Post ePacket (effective 6 Jan 2026; US DDP 6 Oct 2025) and EMS World merchandise (effective 1 Feb 2024).</p>`;
+ const save=()=>{try{localStorage.setItem("mg_shipq",JSON.stringify(shipQ))}catch(e){}};
+ const redraw=(id)=>{save();render();const el=$("#"+id);if(el){el.focus();try{const v=el.value;el.value="";el.value=v}catch(e){}}};
+ $("#shc").addEventListener("change",e=>{shipQ.country=e.target.value.trim();const hit=POST_COUNTRIES.find(x=>x.toLowerCase()===shipQ.country.toLowerCase());if(hit)shipQ.country=hit;redraw("shk")});
+ $("#shc").addEventListener("input",e=>{const v=e.target.value.trim(),hit=POST_COUNTRIES.find(x=>x.toLowerCase()===v.toLowerCase());if(hit&&hit!==shipQ.country){shipQ.country=hit;redraw("shk")}});
+ $("#shk").addEventListener("input",e=>{shipQ.kg=e.target.value;redraw("shk")});
+ m.querySelectorAll("[data-kg]").forEach(b=>b.onclick=()=>{shipQ.kg=b.dataset.kg;save();render()});
+ const v=$("#shv"),u=$("#shu");if(v)v.addEventListener("input",e=>{shipQ.value=e.target.value;redraw("shv")});if(u)u.addEventListener("input",e=>{shipQ.usd=e.target.value;redraw("shu")});
+}
 
 function renderSuppliers(m){
  const q=norm(S.sq);
