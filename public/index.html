@@ -138,6 +138,7 @@ pre.copy{white-space:pre-wrap;background:#FAFCF8;border:1px solid var(--line);bo
 .shipres{display:flex;flex-direction:column;gap:4px}.shipres.best{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}.shipprice{font-size:34px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.1;margin-top:6px}
 tr.hl td{background:#E6F2DF;font-weight:600}
 .srow{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}.srow:last-child{border-bottom:0}.srow>span{display:flex;flex-direction:column;min-width:0}.srow small{color:var(--mute);font-size:13px}
+@media(max-width:700px){.top{position:static;gap:8px}.top nav{order:3;width:100%;margin-left:0;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}.top nav::-webkit-scrollbar{display:none}.top nav a{flex:none;padding:6px 12px;min-height:38px}.csl{max-height:240px}#shc{scroll-margin-top:12px}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 </head>
@@ -1405,7 +1406,7 @@ function renderShipping(m){
  m.innerHTML=`<h1>Shipping</h1><p class="mute small" style="margin:6px 0 14px">Thailand Post prices for sending abroad (ePacket and EMS World). Type a country and the weight.</p>
  <div class="calwrap"><div class="grid" style="align-content:start">
  <div class="card"><div class="grid">
-  <div><label for="shc">Country</label><input id="shc" list="dl-shc" value="${esc(shipQ.country)}" placeholder="Start typing… e.g. Singapore" autocomplete="off"><datalist id="dl-shc">${POST_COUNTRIES.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
+  <div><label for="shc">Country</label><input id="shc" value="${esc(shipQ.country)}" placeholder="Start typing… e.g. sing" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="shcl"><div id="shcl" class="csl" role="listbox" aria-label="Countries"></div>
    ${shipQ.country&&!c?`<span class="small" style="color:#C62828">Not in the Thailand Post lists — check the spelling</span>`:""}</div>
   <div><label for="shk">Weight (kg)</label><input id="shk" type="number" inputmode="decimal" min="0" step="0.1" value="${esc(shipQ.kg)}">
    <div class="chips" style="margin-top:8px">${[0.5,1,2,3,5,10].map(x=>`<button type="button" class="chip${kg===x?" on":""}" data-kg="${x}">${x} kg</button>`).join("")}</div></div>
@@ -1417,8 +1418,23 @@ function renderShipping(m){
  <p class="mute small" style="margin-top:14px">Rates: Thailand Post ePacket (effective 6 Jan 2026; US DDP 6 Oct 2025) and EMS World merchandise (effective 1 Feb 2024).</p>`;
  const save=()=>{try{localStorage.setItem("mg_shipq",JSON.stringify(shipQ))}catch(e){}};
  const redraw=(id)=>{save();render();const el=$("#"+id);if(el){el.focus();try{const v=el.value;el.value="";el.value=v}catch(e){}}};
- $("#shc").addEventListener("change",e=>{shipQ.country=e.target.value.trim();const hit=POST_COUNTRIES.find(x=>x.toLowerCase()===shipQ.country.toLowerCase());if(hit)shipQ.country=hit;redraw("shk")});
- $("#shc").addEventListener("input",e=>{const v=e.target.value.trim(),hit=POST_COUNTRIES.find(x=>x.toLowerCase()===v.toLowerCase());if(hit&&hit!==shipQ.country){shipQ.country=hit;redraw("shk")}});
+ /* country suggestions: a list right under the box (pushes the page down instead of covering it, so it works on phones) */
+ const ci=$("#shc"),cl=$("#shcl");let hl=0,hits=[];
+ const pick=x=>{shipQ.country=x;save();render();const k=$("#shk");if(k&&!k.value)k.focus()};
+ const draw=()=>{const v=ci.value.trim().toLowerCase();
+  hits=!v?[]:POST_COUNTRIES.filter(x=>x.toLowerCase().startsWith(v)).concat(POST_COUNTRIES.filter(x=>!x.toLowerCase().startsWith(v)&&x.toLowerCase().includes(v))).slice(0,8);
+  if(hits.length===1&&hits[0].toLowerCase()===v)hits=[];hl=Math.min(hl,Math.max(0,hits.length-1));
+  cl.innerHTML=hits.map((x,i)=>`<button type="button" role="option" aria-selected="${i===hl}" class="${i===hl?"hl":""}" data-cty="${esc(x)}"><span>${esc(x)}</span><span class="mute small">ePacket ${x==="United States"?"US":EPK_ZONE[x]?"✓":"—"} · EMS ${EMS_ZONE[x]?"✓":"—"}</span></button>`).join("")+(v&&!hits.length&&!POST_COUNTRIES.some(x=>x.toLowerCase()===v)?`<div class="cbh">No country matches “${esc(ci.value.trim())}”</div>`:"");
+  ci.setAttribute("aria-expanded",hits.length>0);
+  cl.querySelectorAll("[data-cty]").forEach(b=>{b.addEventListener("pointerdown",e=>e.preventDefault());b.onclick=()=>pick(b.dataset.cty)})};
+ ci.addEventListener("input",()=>{hl=0;draw()});
+ ci.addEventListener("focus",()=>{if(window.innerWidth<700)setTimeout(()=>ci.scrollIntoView({block:"start",behavior:"smooth"}),250);if(ci.value&&!POST_COUNTRIES.includes(ci.value))draw()});
+ ci.addEventListener("keydown",e=>{if(e.key==="ArrowDown"&&hits.length){e.preventDefault();hl=(hl+1)%hits.length;draw()}
+  else if(e.key==="ArrowUp"&&hits.length){e.preventDefault();hl=(hl-1+hits.length)%hits.length;draw()}
+  else if(e.key==="Enter"){e.preventDefault();if(hits.length)pick(hits[hl]);else{const v=ci.value.trim(),hit=POST_COUNTRIES.find(x=>x.toLowerCase()===v.toLowerCase());if(hit)pick(hit)}}
+  else if(e.key==="Escape"){hits=[];cl.innerHTML="";ci.setAttribute("aria-expanded","false")}});
+ ci.addEventListener("blur",()=>setTimeout(()=>{const v=ci.value.trim(),hit=POST_COUNTRIES.find(x=>x.toLowerCase()===v.toLowerCase());
+  if(hit&&hit!==shipQ.country){pick(hit);return}cl.innerHTML="";ci.setAttribute("aria-expanded","false")},150));
  $("#shk").addEventListener("input",e=>{shipQ.kg=e.target.value;redraw("shk")});
  m.querySelectorAll("[data-kg]").forEach(b=>b.onclick=()=>{shipQ.kg=b.dataset.kg;save();render()});
  const v=$("#shv"),u=$("#shu");if(v)v.addEventListener("input",e=>{shipQ.value=e.target.value;redraw("shv")});if(u)u.addEventListener("input",e=>{shipQ.usd=e.target.value;redraw("shu")});
