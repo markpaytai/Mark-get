@@ -145,7 +145,7 @@ function grShops(o){const m=new Map();(o.items||[]).forEach((it,i)=>{if(!(String
 const allReceived=o=>{const sh=grShops(o);return sh.length>0&&sh.every(x=>o.gr&&o.gr[x.key])};
 function deriveStatus(o){if(o.status==="cancel")return "cancel";if(o.closed)return "done";if(o.shipped)return "shipped";if(o.bill2Paid&&o.packed)return "paid2";
  if(o.packed)return "packed";if(allReceived(o)&&o.qcDone)return "inspected";if(allReceived(o))return "received";if(o.bill1Paid)return "paid1";return "open"}
-const DEF={shopName:"Mark-Get",billPrefix:"MGB",custPrefix:"MGC",svcRate:100,promoRate:50,volDiv:6000,maxKg:15,postMk100:50,payNote:"",thanks:"Thank you!",
+const DEF={shopName:"Mark-Get",billPrefix:"MGB",custPrefix:"MGC",svcRate:100,promoRate:50,volDiv:6000,maxKg:15,postMkStep:50,payNote:"",thanks:"Thank you!",
  couriers:[{name:"Teleport",url:"",dFrom:1,dTo:3}],
  shipMsg:"Hi {name}! 📦\n\nGood news: your order {order} has been packed and booked for shipping to {country} with {courier}.\n\nTracking number: {tracking}\nTrack your parcel: {link}\n\nEstimated delivery: {days}.\nThank you for shopping with {shop}!",
  countries:[{code:"SG",th:"Singapore",en:"Singapore",cost1:200,costX:50,mk1:100,mkX:50},{code:"HK",th:"Hong Kong",en:"Hong Kong",cost1:250,costX:50,mk1:100,mkX:50}]};
@@ -1372,8 +1372,9 @@ const POST_COUNTRIES=[...new Set(Object.keys(EPK_ZONE).concat(Object.keys(EMS_ZO
 let shipQ={country:"",kg:"1",l:"",w:"",h:"",value:"",usd:"33",tab:"teleport"};
 try{Object.assign(shipQ,JSON.parse(localStorage.getItem("mg_shipq")||"{}"))}catch(e){}
 const thb=n=>"฿"+Math.round(n).toLocaleString("en-US");
-const postMk=()=>{const v=num(SET.postMk100);return String(SET.postMk100??"").trim()===""?50:v};
-const postAdd=g=>postMk()*Math.ceil(Math.max(1,g)/100);
+const postMk=()=>{const v=num(SET.postMkStep);return String(SET.postMkStep??"").trim()===""?50:v};
+/* Mark-Get adds the same amount on top of every Thailand Post price step (100 g, 250 g, 500 g, 1 kg ...) */
+const postAdd=g=>postMk();
 const tpList=()=>(SET.countries||[]).filter(c=>c.en||c.code);
 const tpOf=name=>tpList().find(c=>String(c.en||"").toLowerCase()===String(name||"").toLowerCase()||String(c.code||"").toLowerCase()===String(name||"").toLowerCase());
 const tpCharge=(c,n)=>num(c.cost1)+num(c.costX)*(n-1)+num(c.mk1)+num(c.mkX)*(n-1);
@@ -1391,8 +1392,8 @@ function renderShipping(m){
  const tp=c?tpOf(c):null,q=c&&g>0?shipQuote(c,g,val,usd):null,mk=postMk();
  const opts=[];
  if(tp&&tpKg)opts.push({name:"Teleport",sub:`${tpKg} kg charged${vol>kg?" (box size)":""} · cost ${thb(tpCost(tp,tpKg))}`,price:tpCharge(tp,tpKg),why:""});
- if(q){opts.push({name:"ePacket · Thailand Post",sub:q.epk?`Post ${thb(q.epk)} + ${thb(postAdd(g))} (฿${mk} per 100 g)`:"Up to 2 kg (US / UK up to 5 kg)",price:q.epk?q.epk+postAdd(g):0,why:q.epkWhy});
-  opts.push({name:"EMS World · Thailand Post",sub:q.ems?`Post ${thb(q.ems)} + ${thb(postAdd(g))} (฿${mk} per 100 g)`:"Up to 10 kg",price:q.ems?q.ems+postAdd(g):0,why:q.emsWhy})}
+ if(q){opts.push({name:"ePacket · Thailand Post",sub:q.epk?`Post ${thb(q.epk)} + ${thb(postAdd(g))}`:"Up to 2 kg (US / UK up to 5 kg)",price:q.epk?q.epk+postAdd(g):0,why:q.epkWhy});
+  opts.push({name:"EMS World · Thailand Post",sub:q.ems?`Post ${thb(q.ems)} + ${thb(postAdd(g))}`:"Up to 10 kg",price:q.ems?q.ems+postAdd(g):0,why:q.emsWhy})}
  const prices=opts.map(o=>o.price).filter(Boolean),best=prices.length?Math.min(...prices):0;
  const card=o=>`<div class="card shipres${o.price&&o.price===best?" best":""}"><div class="row" style="justify-content:space-between"><b>${o.name}</b>${o.price&&o.price===best&&prices.length>1?`<span class="st tag-ok">Cheapest</span>`:""}</div><span class="mute small">${o.sub}</span><div class="shipprice">${o.price?thb(o.price):"—"}</div>${o.price?`<span class="mute small">Charge the customer</span>`:`<span class="mute small">${esc(o.why)}</span>`}</div>`;
  /* price tables */
@@ -1401,7 +1402,7 @@ function renderShipping(m){
  let postTable=`<p class="mute small">Pick a country above to see its Thailand Post table.</p>`;
  if(c&&POST_COUNTRIES.includes(c)){const rows=[];[100,250].concat(Array.from({length:20},(_,i)=>(i+1)*500)).forEach(w=>{const e=epacketPostage(c,w,val,usd),s=emsPostage(c,w);if(e||s)rows.push([w,e,s])});
   const hi=rows.find(r=>r[0]>=g);
-  postTable=`<p class="mute small" style="margin-top:0">${esc(c)} · ePacket zone ${c==="United States"?"US":EPK_ZONE[c]||"—"} · EMS World zone ${EMS_ZONE[c]||"—"} · price to charge = post price + ฿${mk} per 100 g · ePacket goes up every 100 g, so in-between weights cost less than the next row</p>
+  postTable=`<p class="mute small" style="margin-top:0">${esc(c)} · ePacket zone ${c==="United States"?"US":EPK_ZONE[c]||"—"} · EMS World zone ${EMS_ZONE[c]||"—"} · price to charge = post price + ฿${mk} on every step · ePacket goes up every 100 g, so in-between weights cost less than the next row</p>
   <div class="scroll"><table><thead><tr><th>Weight</th><th class="money">ePacket</th><th class="money">EMS World</th></tr></thead><tbody>${rows.map(r=>{const [w,e,s]=r,a=postAdd(w);return `<tr${g>0&&r===hi?' class="hl"':""}><td>${w<1000?w+" g":(w/1000)+" kg"}</td><td class="money">${e?thb(e+a)+`<br><span class="mute small">post ${thb(e)}</span>`:"—"}</td><td class="money">${s?thb(s+a)+`<br><span class="mute small">post ${thb(s)}</span>`:"—"}</td></tr>`}).join("")}</tbody></table></div>`}
  else if(c)postTable=`<p class="mute small">${esc(c)} is not in the Thailand Post lists.</p>`;
  const tab=shipQ.tab==="post"?"post":"teleport";
@@ -1421,7 +1422,7 @@ function renderShipping(m){
  <div class="card"><div class="stabs" role="tablist" style="margin-top:0"><button type="button" role="tab" aria-selected="${tab==="teleport"}" class="stab${tab==="teleport"?" on":""}" data-stab="teleport">Teleport</button><button type="button" role="tab" aria-selected="${tab==="post"}" class="stab${tab==="post"?" on":""}" data-stab="post">Thailand Post</button></div>
  ${tab==="teleport"?`<p class="mute small">Price to charge per chargeable kg (rounded up) · cost is what Teleport bills you</p>${tpTable}
    ${isOwner()?`<div class="row" style="margin-top:10px"><button class="btn sm" id="tpedit">Edit Teleport rates</button></div>`:""}`
- :`${postTable}<div class="row" style="margin-top:12px;align-items:end"><div style="flex:1"><label for="pmk">Mark-Get adds per 100 g (฿)</label><input id="pmk" inputmode="decimal" value="${esc(mk)}" ${isOwner()?"":"disabled"}></div>${isOwner()?`<button class="btn sm red" id="pmks">Save</button>`:""}</div>
+ :`${postTable}<div class="row" style="margin-top:12px;align-items:end"><div style="flex:1"><label for="pmk">Mark-Get adds to every price step (฿)</label><input id="pmk" inputmode="decimal" value="${esc(mk)}" ${isOwner()?"":"disabled"}></div>${isOwner()?`<button class="btn sm red" id="pmks">Save</button>`:""}</div>
    <p class="mute small" style="margin-bottom:0">Rates: Thailand Post ePacket (effective 6 Jan 2026; US DDP 6 Oct 2025) and EMS World merchandise (effective 1 Feb 2024).</p>`}
  </div></div>`;
  const save1=()=>{try{localStorage.setItem("mg_shipq",JSON.stringify(shipQ))}catch(e){}};
@@ -1448,8 +1449,8 @@ function renderShipping(m){
  m.querySelectorAll("[data-stab]").forEach(b=>b.onclick=()=>{shipQ.tab=b.dataset.stab;save1();render()});
  const te=$("#tpedit");if(te)te.onclick=()=>{setTab="rates";location.hash="#settings"};
  const ps=$("#pmks");if(ps)ps.onclick=async()=>{const v=$("#pmk").value.trim();if(v===""||!(num(v)>=0)){toast("Enter a number (0 or more)");return}
-  ps.disabled=true;const n=Object.assign(JSON.parse(JSON.stringify(SET)),{postMk100:num(v)});
-  try{await save("settings/main",n);SET=Object.assign(JSON.parse(JSON.stringify(DEF)),n);rebuildC();toast("✓ Thailand Post markup saved: ฿"+num(v)+" per 100 g");render()}catch(e){ps.disabled=false;toast("Save failed, try again")}};
+  ps.disabled=true;const n=Object.assign(JSON.parse(JSON.stringify(SET)),{postMkStep:num(v)});
+  try{await save("settings/main",n);SET=Object.assign(JSON.parse(JSON.stringify(DEF)),n);rebuildC();toast("✓ Thailand Post markup saved: +฿"+num(v)+" on every step");render()}catch(e){ps.disabled=false;toast("Save failed, try again")}};
 }
 
 function renderSuppliers(m){
